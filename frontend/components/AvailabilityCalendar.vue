@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { formatPrice, toIsoDate } from '~/utils/format'
+
 interface DayPricing {
   date: string
   price: string | null
@@ -14,13 +16,6 @@ const { t } = useI18n()
 // _MAX_PRICING_CALENDAR_DAYS) — 180 comfortably covers the 2-month view plus
 // forward navigation without needing to refetch on every month change.
 const PRICING_CALENDAR_RANGE_DAYS = 180
-
-function toIsoDate(date: Date): string {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
 
 const today = new Date()
 const rangeEnd = new Date(today)
@@ -52,15 +47,6 @@ const daysByDate = computed(() => {
   for (const day of days.value) map.set(day.date, day)
   return map
 })
-
-// "120 €" for a whole number, "120,50 €" when there are real cents — the
-// API always sends a fixed 2-decimal string (Numeric(10, 2) server-side),
-// so ".00" is the only case worth collapsing.
-function formatPrice(price: string): string {
-  const value = Number(price)
-  const formatted = Number.isInteger(value) ? String(value) : value.toFixed(2).replace('.', ',')
-  return `${formatted} €`
-}
 
 function dayInfo(iso: string): { classes: Record<string, boolean>; priceLabel: string | null } {
   const entry = daysByDate.value.get(iso)

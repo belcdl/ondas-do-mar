@@ -59,6 +59,14 @@ body {
   font-family: var(--font-sans);
 }
 
+/* v-calendar lays multiple months out edge to edge; give them room to
+   breathe, plus a little inner padding so the first/last columns don't sit
+   against the calendar's border. */
+.vc-pane-layout {
+  column-gap: 3rem;
+  padding: 0.75rem 1rem 1rem;
+}
+
 /* Small reusable accent for the tagline-style script text (used next to the
    logo, e.g. "Boutique Apartments"), kept out of component styling so it
    stays an explicit opt-in rather than leaking into body copy. */

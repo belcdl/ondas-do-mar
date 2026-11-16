@@ -284,7 +284,30 @@
     "phoneRequired": "El teléfono es obligatorio",
     "submit": "Confirmar y pagar",
     "conflictError": "Esas fechas ya no están disponibles. Por favor, vuelve a comprobar la disponibilidad.",
-    "submitError": "No se pudo completar la reserva"
+    "submitError": "No se pudo completar la reserva",
+    "seoTitle": "Reservar {name}",
+    "title": "Reserva tu estancia",
+    "backToListing": "Volver al apartamento",
+    "datesTitle": "Elige tus fechas",
+    "detailsTitle": "Tus datos",
+    "guestsMax": "Máximo {max}",
+    "phoneHelp": "Solo para avisarte si hay algún imprevisto",
+    "summaryEmpty": "Elige tus fechas en el calendario para ver el precio.",
+    "checkingPrice": "Calculando el precio…",
+    "nightsCount": "{count} noche | {count} noches",
+    "submitNote": "Te llevaremos a una página de pago segura."
+  },
+  "bookingCalendar": {
+    "hintStart": "Elige tu día de llegada",
+    "hintEnd": "Ahora elige tu día de salida",
+    "hintDone": "Del {start} al {end}",
+    "clear": "Borrar fechas",
+    "unavailableDay": "No disponible",
+    "legend": {
+      "available": "Disponible",
+      "selected": "Tu selección",
+      "unavailable": "No disponible"
+    }
   },
   "bookingConfirmed": {
     "title": "¡Reserva confirmada!",

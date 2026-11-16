@@ -284,7 +284,30 @@
     "phoneRequired": "Phone is required",
     "submit": "Confirm and pay",
     "conflictError": "Those dates are no longer available. Please check availability again.",
-    "submitError": "Could not complete the booking"
+    "submitError": "Could not complete the booking",
+    "seoTitle": "Book {name}",
+    "title": "Book your stay",
+    "backToListing": "Back to the apartment",
+    "datesTitle": "Choose your dates",
+    "detailsTitle": "Your details",
+    "guestsMax": "Max {max}",
+    "phoneHelp": "Only to reach you if something comes up",
+    "summaryEmpty": "Pick your dates on the calendar to see the price.",
+    "checkingPrice": "Working out the price…",
+    "nightsCount": "{count} night | {count} nights",
+    "submitNote": "You'll be taken to a secure payment page."
+  },
+  "bookingCalendar": {
+    "hintStart": "Choose your arrival day",
+    "hintEnd": "Now choose your departure day",
+    "hintDone": "{start} to {end}",
+    "clear": "Clear dates",
+    "unavailableDay": "Unavailable",
+    "legend": {
+      "available": "Available",
+      "selected": "Your selection",
+      "unavailable": "Unavailable"
+    }
   },
   "bookingConfirmed": {
     "title": "Booking confirmed!",

@@ -38,6 +38,7 @@ const AVAILABILITY_RESULT = {
 
 async function mountWithApartment() {
   mockApi.mockResolvedValueOnce(PUBLIC_APARTMENT) // GET /apartments/apt-1/public
+  mockApi.mockResolvedValueOnce([]) // GET .../pricing-calendar (BookingCalendar)
   return mountSuspended(BookingPage)
 }
 
@@ -46,6 +47,8 @@ describe('apartamentos/[id]/reservar page', () => {
     mockApi.mockReset()
     mockToastAdd.mockReset()
     mockNavigateTo.mockReset()
+    // useAsyncData results are kept per key in the shared Nuxt app.
+    clearNuxtData()
   })
 
   it('checks availability, submits the booking and redirects to the Stripe checkout URL', async () => {
@@ -58,11 +61,11 @@ describe('apartamentos/[id]/reservar page', () => {
     component.setupState.guests.value = 2
     await component.setupState.onCheckAvailability()
 
-    expect(mockApi).toHaveBeenNthCalledWith(2, '/availability/search', {
+    expect(mockApi).toHaveBeenNthCalledWith(3, '/availability/search', {
       query: { check_in: '2026-09-01', check_out: '2026-09-04', guests: 2 },
     })
-    expect(component.text()).toContain('300.00')
-    expect(component.text()).toContain('EUR')
+    expect(component.text()).toContain('300 €')
+    expect(component.text()).toContain('3 noches')
 
     mockApi.mockResolvedValueOnce({ id: 'booking-1' }) // POST /bookings
     mockApi.mockResolvedValueOnce({ checkout_url: 'https://checkout.stripe.com/session-abc' }) // POST checkout-session
@@ -72,7 +75,7 @@ describe('apartamentos/[id]/reservar page', () => {
     component.setupState.guestPhone.value = '+34600000000'
     await component.setupState.onSubmitBooking()
 
-    expect(mockApi).toHaveBeenNthCalledWith(3, '/bookings', {
+    expect(mockApi).toHaveBeenNthCalledWith(4, '/bookings', {
       method: 'POST',
       body: {
         apartment_id: 'apt-1',
@@ -84,7 +87,7 @@ describe('apartamentos/[id]/reservar page', () => {
         check_out_date: '2026-09-04',
       },
     })
-    expect(mockApi).toHaveBeenNthCalledWith(4, '/bookings/booking-1/checkout-session', {
+    expect(mockApi).toHaveBeenNthCalledWith(5, '/bookings/booking-1/checkout-session', {
       method: 'POST',
     })
     expect(mockNavigateTo).toHaveBeenCalledWith('https://checkout.stripe.com/session-abc', {
@@ -121,7 +124,7 @@ describe('apartamentos/[id]/reservar page', () => {
     component.setupState.guestPhone.value = ''
     await component.setupState.onSubmitBooking()
 
-    expect(mockApi).toHaveBeenCalledTimes(2) // only the public-apartment GET and availability search
+    expect(mockApi).toHaveBeenCalledTimes(3) // public-apartment GET, pricing calendar and availability search
     expect(mockToastAdd).toHaveBeenCalledWith(
       expect.objectContaining({ title: 'El teléfono es obligatorio' }),
     )
