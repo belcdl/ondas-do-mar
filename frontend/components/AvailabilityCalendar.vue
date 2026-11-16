@@ -26,6 +26,16 @@ const today = new Date()
 const rangeEnd = new Date(today)
 rangeEnd.setDate(rangeEnd.getDate() + PRICING_CALENDAR_RANGE_DAYS)
 
+// Two months side by side need ~40rem; on a phone that squeezes every day
+// cell, so drop to one month there. Resolved on mount (the calendar only
+// renders client-side anyway), defaulting to two for SSR/first paint.
+const calendarColumns = ref(2)
+onMounted(() => {
+  if (typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 640px)').matches) {
+    calendarColumns.value = 1
+  }
+})
+
 const days = ref<DayPricing[]>([])
 
 try {
@@ -67,9 +77,9 @@ function dayInfo(iso: string): { classes: Record<string, boolean>; priceLabel: s
 
 <template>
   <div>
-    <h2 class="text-lg font-medium text-neutral-800">{{ t('availabilityCalendar.title') }}</h2>
+    <h2 class="text-xl font-semibold text-brand-900">{{ t('availabilityCalendar.title') }}</h2>
 
-    <div class="mt-2 flex flex-wrap gap-4 text-sm text-neutral-600">
+    <div class="mt-3 flex flex-wrap gap-4 text-sm text-neutral-600">
       <span class="flex items-center gap-2">
         <span class="h-3 w-3 rounded bg-green-100"></span>{{ t('availabilityCalendar.legend.available') }}
       </span>
@@ -79,7 +89,7 @@ function dayInfo(iso: string): { classes: Record<string, boolean>; priceLabel: s
     </div>
 
     <ClientOnly>
-      <VCalendar :columns="2" :rows="1" expanded class="mt-4">
+      <VCalendar :columns="calendarColumns" :rows="1" expanded class="mt-4 rounded-2xl">
         <template #day-content="{ day }">
           <div
             class="flex h-full w-full flex-col items-center justify-center rounded"

@@ -236,13 +236,26 @@
   },
   "publicApartment": {
     "notFound": "Apartment not found.",
-    "bedroomsLabel": "Bedrooms",
-    "maxGuestsLabel": "Max guests",
+    "galleryLabel": "Apartment photos",
+    "viewAllPhotos": "View all {count} photos",
+    "facts": {
+      "bedrooms": "{count} bedroom | {count} bedrooms",
+      "guests": "{count} guest | Up to {count} guests"
+    },
     "amenitiesTitle": "Amenities",
     "reserveButton": "Book now",
+    "booking": {
+      "title": "Book direct",
+      "subtitle": "No middlemen, no commission. Check the free dates in the calendar and book with us."
+    },
+    "seo": {
+      "fallbackDescription": "Apartment in {city}, {country}, for up to {guests} guests. Book direct with Ondas do Mar."
+    },
     "lightbox": {
       "previous": "Previous photo",
-      "next": "Next photo"
+      "next": "Next photo",
+      "close": "Close",
+      "goTo": "Go to photo {n}"
     }
   },
   "availabilityCalendar": {

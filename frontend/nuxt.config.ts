@@ -36,12 +36,25 @@ export default defineNuxtConfig({
   },
 
   runtimeConfig: {
+    // Server-only (not under `public`, so never shipped to the browser) —
+    // overridable via NUXT_API_URL_INTERNAL. Every page that fetches data in
+    // a top-level `await` (the home teaser, /apartamentos, the apartment
+    // ficha, AvailabilityCalendar) runs that fetch during SSR, i.e. from
+    // *inside* the frontend container — "localhost" there is the frontend
+    // container itself, not the backend one, so it can never reach it. The
+    // backend's Docker Compose service name ("backend", on the internal
+    // Docker network) is what actually resolves in that context. See
+    // composables/useApi.ts, which picks this or the public URL below
+    // depending on where the code is running.
+    apiUrlInternal: 'http://backend:8000/api/v1',
     public: {
       // Overridable via the NUXT_PUBLIC_API_URL env var (Nuxt's runtime-config
       // env convention). Not VITE_API_URL — that's a plain-Vite convention
       // Nuxt's runtimeConfig doesn't read automatically. Includes /api/v1 to
       // match the backend's versioned routes (Decision 043) — this fallback
-      // only matters if NUXT_PUBLIC_API_URL isn't set at all.
+      // only matters if NUXT_PUBLIC_API_URL isn't set at all. Used for every
+      // client-side (browser) request, where "localhost" correctly reaches
+      // the backend's port published on the host by Docker Compose.
       apiUrl: 'http://localhost:8000/api/v1',
     },
   },

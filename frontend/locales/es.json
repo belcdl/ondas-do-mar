@@ -236,13 +236,26 @@
   },
   "publicApartment": {
     "notFound": "No se ha encontrado el apartamento.",
-    "bedroomsLabel": "Habitaciones",
-    "maxGuestsLabel": "Huéspedes máximos",
+    "galleryLabel": "Fotos del apartamento",
+    "viewAllPhotos": "Ver las {count} fotos",
+    "facts": {
+      "bedrooms": "{count} dormitorio | {count} dormitorios",
+      "guests": "{count} huésped | Hasta {count} huéspedes"
+    },
     "amenitiesTitle": "Comodidades",
     "reserveButton": "Reservar",
+    "booking": {
+      "title": "Reserva directa",
+      "subtitle": "Sin intermediarios ni comisiones. Mira en el calendario las fechas libres y reserva con nosotros."
+    },
+    "seo": {
+      "fallbackDescription": "Apartamento en {city}, {country}, para hasta {guests} huéspedes. Reserva directa con Ondas do Mar."
+    },
     "lightbox": {
       "previous": "Foto anterior",
-      "next": "Foto siguiente"
+      "next": "Foto siguiente",
+      "close": "Cerrar",
+      "goTo": "Ir a la foto {n}"
     }
   },
   "availabilityCalendar": {

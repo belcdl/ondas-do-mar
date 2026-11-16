@@ -20,3 +20,24 @@ export const AMENITY_TYPES = [
 ] as const
 
 export type AmenityType = (typeof AMENITY_TYPES)[number]
+
+// Lucide icon per amenity, for the public apartment page. Typed as a full
+// Record so adding a value to AMENITY_TYPES without an icon fails the
+// typecheck instead of silently rendering a gap.
+export const AMENITY_ICONS: Record<AmenityType, string> = {
+  wifi: 'i-lucide-wifi',
+  electric_heating: 'i-lucide-heater',
+  fan: 'i-lucide-fan',
+  tv: 'i-lucide-tv',
+  equipped_kitchen: 'i-lucide-chef-hat',
+  microwave: 'i-lucide-microwave',
+  toaster: 'i-lucide-sandwich',
+  dishwasher: 'i-lucide-utensils',
+  coffee_maker: 'i-lucide-coffee',
+  hair_dryer: 'i-lucide-wind',
+  terrace: 'i-lucide-sun',
+  elevator: 'i-lucide-arrow-up-down',
+  pets_allowed: 'i-lucide-paw-print',
+  no_smoking: 'i-lucide-cigarette-off',
+  shared_laundry: 'i-lucide-washing-machine',
+}

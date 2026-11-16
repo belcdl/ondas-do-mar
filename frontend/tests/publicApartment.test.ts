@@ -33,6 +33,9 @@ const PUBLIC_APARTMENT = {
 describe('apartamentos/[id] public page', () => {
   beforeEach(() => {
     mockApi.mockReset()
+    // useAsyncData results are kept per key in the shared Nuxt app — without
+    // this, a later test could pick up the previous test's apartment.
+    clearNuxtData()
   })
 
   it('shows the apartment name, photos and only the amenities it has', async () => {
