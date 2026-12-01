@@ -83,6 +83,7 @@ def _booking_service(db_session: AsyncSession) -> BookingService:
         ApartmentRepository(db_session),
         OwnerRepository(db_session),
         _rate_rule_service(db_session),
+        BlockedDateRepository(db_session),
     )
 
 

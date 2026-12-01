@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.blocked_date import BlockedDate
 from app.models.ical_source import IcalSource
 from app.repositories.apartment import ApartmentRepository
+from app.repositories.blocked_date import BlockedDateRepository
 from app.repositories.booking import BookingRepository
 from app.repositories.owner import OwnerRepository
 from app.repositories.rate_rule import RateRuleRepository
@@ -52,6 +53,7 @@ def _booking_service(db_session: AsyncSession) -> BookingService:
         ApartmentRepository(db_session),
         OwnerRepository(db_session),
         RateRuleService(RateRuleRepository(db_session), BookingRepository(db_session)),
+        BlockedDateRepository(db_session),
     )
 
 
@@ -97,11 +99,15 @@ async def test_export_calendar_includes_confirmed_booking_and_manual_block_exclu
     apartment = await _create_apartment(client, admin_headers, owner["id"])
     apartment_id = uuid.UUID(apartment["id"])
 
+    # Relative to today: the booking's rate rule starts today, so a fixed
+    # calendar date silently becomes "in the past" once that day passes.
+    booking_check_in = date.today() + timedelta(days=30)
+    booking_check_out = booking_check_in + timedelta(days=4)
     booking = await _make_confirmed_booking(
         db_session,
         apartment_id,
-        check_in=date(2026, 10, 1),
-        check_out=date(2026, 10, 5),
+        check_in=booking_check_in,
+        check_out=booking_check_out,
     )
 
     # Manual blocked date, created through the CRUD endpoint (no
@@ -156,8 +162,8 @@ async def test_export_calendar_includes_confirmed_booking_and_manual_block_exclu
     booking_uid = f"booking-{booking.id}@ondasdomar.com"
     assert booking_uid in events_by_uid
     booking_event = events_by_uid[booking_uid]
-    assert booking_event["DTSTART"].dt == date(2026, 10, 1)
-    assert booking_event["DTEND"].dt == date(2026, 10, 5)  # check_out_date, unchanged
+    assert booking_event["DTSTART"].dt == booking_check_in
+    assert booking_event["DTEND"].dt == booking_check_out  # check_out_date, unchanged
     assert str(booking_event["SUMMARY"]) == "Reserved"
 
     manual_uid = f"blocked-{manual_blocked['id']}@ondasdomar.com"

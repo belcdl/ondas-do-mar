@@ -1,0 +1,40 @@
+<!-- Spanish only for now, no i18n — see app/services/email.py's docstring. -->
+<!doctype html>
+<html lang="es">
+  <body style="font-family: Arial, Helvetica, sans-serif; color: #1f2933; line-height: 1.5; max-width: 560px; margin: 0 auto;">
+    <h1 style="color: #17497a;">Nueva solicitud de reserva</h1>
+
+    <p>Hola {{ owner.full_name }},</p>
+
+    <p>
+      <strong>{{ booking.guest_full_name }}</strong> quiere reservar
+      <strong>{{ apartment.name }}</strong> del <strong>{{ booking.check_in_date }}</strong>
+      al <strong>{{ booking.check_out_date }}</strong>.
+    </p>
+
+    <ul>
+      <li><strong>Huéspedes:</strong> {{ booking.guest_count }}</li>
+      <li><strong>Precio total:</strong> {{ booking.total_price }} {{ booking.currency }}</li>
+      <li><strong>Email:</strong> {{ guest_email }}</li>
+      {% if guest_phone %}<li><strong>Teléfono:</strong> {{ guest_phone }}</li>{% endif %}
+      <li><strong>Referencia:</strong> {{ booking.confirmation_code }}</li>
+    </ul>
+
+    <p>
+      Antes de aprobar, comprueba que las fechas siguen libres en Booking y en el resto de
+      plataformas. Al aprobar, el huésped tendrá {{ payment_window_hours }} horas para pagar;
+      pasado ese plazo la reserva se anula y las fechas se liberan.
+    </p>
+
+    <p>
+      <a href="{{ panel_url }}"
+         style="display: inline-block; background: #1a5a97; color: #ffffff; padding: 12px 24px; border-radius: 999px; text-decoration: none; font-weight: bold;">
+        Revisar la solicitud en el panel
+      </a>
+    </p>
+
+    <p style="color: #6b7280; font-size: 14px;">
+      Si hay varias solicitudes para las mismas fechas, verás cuál llegó antes en el panel.
+    </p>
+  </body>
+</html>

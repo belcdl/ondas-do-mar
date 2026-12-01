@@ -21,7 +21,8 @@ class PaymentNotFoundError(NotFoundError):
 
 
 class BookingNotPayableError(BusinessRuleError):
-    """Raised when a checkout session is requested for a booking that isn't PENDING."""
+    """Raised when a checkout session is requested for a booking that isn't
+    APPROVED (still a request, rejected, expired...) or is already paid."""
 
 
 class InvalidWebhookSignatureError(AuthenticationError):
@@ -30,7 +31,7 @@ class InvalidWebhookSignatureError(AuthenticationError):
 
 class PaymentService:
     """Business rules for Payment/Stripe Checkout. Delegates persistence to
-    PaymentRepository and reuses BookingService for the PENDING->CONFIRMED
+    PaymentRepository and reuses BookingService for the APPROVED->CONFIRMED
     transition once a payment succeeds."""
 
     def __init__(
@@ -51,7 +52,7 @@ class PaymentService:
         # apartment is guaranteed to still exist while the booking does.
         apartment = await self.apartment_repository.get_by_id(booking.apartment_id)
 
-        if booking.status != BookingStatus.PENDING:
+        if booking.status != BookingStatus.APPROVED:
             raise BookingNotPayableError(
                 f"Cannot pay for a booking with status '{booking.status.value}'"
             )

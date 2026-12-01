@@ -1,11 +1,12 @@
 import uuid
 from datetime import date
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, status
 
 from app.api.deps import (
     get_authorized_booking,
     get_booking_service,
+    get_email_service,
     get_current_active_user,
     get_current_owner_or_none,
 )
@@ -15,17 +16,32 @@ from app.models.owner import Owner
 from app.models.user import User, UserRole
 from app.schemas.booking import BookingCreate, BookingRead, BookingUpdate
 from app.services.booking import BookingService
+from app.services.email import EmailService
 
 router = APIRouter(prefix="/bookings", tags=["bookings"])
 
 
 @router.post("", response_model=BookingRead, status_code=status.HTTP_201_CREATED)
 async def create_booking(
-    data: BookingCreate, service: BookingService = Depends(get_booking_service)
+    data: BookingCreate,
+    background_tasks: BackgroundTasks,
+    service: BookingService = Depends(get_booking_service),
+    email_service: EmailService = Depends(get_email_service),
 ) -> Booking:
-    """Public — guests have no accounts (Decision 001-era design, Sprint 5.1).
-    404 if the apartment doesn't exist, 422 if its owner is inactive or dates are invalid."""
-    return await service.create_booking(data)
+    """Public — guests have no accounts. Creates a *request* (status
+    'requested'): no payment yet, the dates aren't held until the owner
+    approves. Emails the guest (received) and the owner (to decide).
+    404 if the apartment doesn't exist, 409 if the dates are no longer free,
+    422 if its owner is inactive or dates are invalid."""
+    booking = await service.create_booking(data)
+    # FKs are ondelete=RESTRICT: both rows exist while the booking does.
+    apartment = await service.apartment_repository.get_by_id(booking.apartment_id)
+    owner = await service.owner_repository.get_by_id(booking.owner_id)
+    background_tasks.add_task(email_service.send_booking_requested, booking, apartment, owner)
+    background_tasks.add_task(
+        email_service.send_booking_request_to_owner, booking, apartment, owner
+    )
+    return booking
 
 
 @router.get("", response_model=list[BookingRead])
@@ -94,12 +110,33 @@ async def update_booking(
     return await service.update_booking(booking.id, data)
 
 
+@router.post("/{booking_id}/approve", response_model=BookingRead)
+async def approve_booking(
+    booking: Booking = Depends(get_authorized_booking),
+    service: BookingService = Depends(get_booking_service),
+) -> Booking:
+    """Approve a requested booking: its dates become held and the guest gets
+    `payment_window_hours` to pay. 409 if the dates were taken in the meantime
+    (another approved/confirmed booking, a blocked range), 422 if it isn't a
+    pending request."""
+    return await service.approve_booking(booking.id)
+
+
+@router.post("/{booking_id}/reject", response_model=BookingRead)
+async def reject_booking(
+    booking: Booking = Depends(get_authorized_booking),
+    service: BookingService = Depends(get_booking_service),
+) -> Booking:
+    """Reject a requested booking. 422 if it isn't a pending request."""
+    return await service.reject_booking(booking.id)
+
+
 @router.post("/{booking_id}/confirm", response_model=BookingRead)
 async def confirm_booking(
     booking: Booking = Depends(get_authorized_booking),
     service: BookingService = Depends(get_booking_service),
 ) -> Booking:
-    """Confirm a pending booking. Returns 422 if it's already cancelled or completed."""
+    """Mark a requested/approved booking as confirmed (paid). Returns 422 otherwise."""
     return await service.confirm_booking(booking.id)
 
 

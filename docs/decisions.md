@@ -747,3 +747,24 @@ Alternatives:
 Status:
 
 Accepted
+
+# Decision 044
+
+Bookings are now **request-to-book**: a guest submits a request (`requested`), the owner approves or rejects it from the authenticated owner panel, and only an approved booking (`approved`) is payable, within `PAYMENT_WINDOW_HOURS` (24h) or it expires. States: `requested → approved → confirmed → completed`, plus `rejected`, `expired`, `cancelled`.
+
+Reason:
+
+- The business is not a Booking.com partner and does not want to pay a channel manager, so the owner must manually check availability on the other platforms before accepting; payment cannot come first
+- Only `approved`/`confirmed` hold dates (`BLOCKING_STATUSES`, and the `ex_bookings_no_overlap_confirmed` exclusion constraint now covers both). Plain requests do not, so several guests may request the same nights and the owner picks (normally the earliest request); approving one makes approving the others fail with 409. `approve_booking` re-checks bookings and blocked dates (incl. iCal imports) at approval time because a request may be days old
+- Approval/rejection happens in the panel, not through emailed links: the panel already has authentication, and an emailed action link would be a bearer credential that mail scanners can trigger by pre-fetching
+- iCal import/export is kept; the export now includes approved bookings so external platforms close those dates. iCal remains poll-based, so the owner still must close the dates manually on Booking right after approving
+- Old `pending` rows (abandoned pay-first checkouts) are migrated to `expired`
+
+Alternatives:
+
+- Card hold at request time, capture on approval (rejected for now — more friction for the guest and Stripe authorisations expire after ~7 days; can be revisited)
+- Approve through tokenised email links (rejected — see above)
+
+Status:
+
+Accepted (stage 1 of 5: model, request endpoint, guest/owner emails, Mailpit for local SMTP; approve/reject UI, payment link, expiry job and panel integration follow)

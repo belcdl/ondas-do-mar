@@ -97,6 +97,7 @@ async def test_create_checkout_session_returns_url(
     owner = await _create_owner(client, admin_headers)
     apartment = await _create_apartment(client, admin_headers, owner["id"])
     booking = await _create_booking(client, apartment["id"])
+    await client.post(f"/api/v1/bookings/{booking['id']}/approve", headers=admin_headers)
 
     _patch_stripe_checkout(monkeypatch)
     response = await client.post(f"/api/v1/bookings/{booking['id']}/checkout-session")
@@ -119,6 +120,7 @@ async def test_create_checkout_session_non_pending_booking_rejected(
     owner = await _create_owner(client, admin_headers)
     apartment = await _create_apartment(client, admin_headers, owner["id"])
     booking = await _create_booking(client, apartment["id"])
+    await client.post(f"/api/v1/bookings/{booking['id']}/approve", headers=admin_headers)
     await client.post(f"/api/v1/bookings/{booking['id']}/confirm", headers=admin_headers)
 
     _patch_stripe_checkout(monkeypatch)
@@ -145,6 +147,7 @@ async def test_stripe_webhook_completed_event_confirms_booking(
     owner = await _create_owner(client, admin_headers)
     apartment = await _create_apartment(client, admin_headers, owner["id"])
     booking = await _create_booking(client, apartment["id"])
+    await client.post(f"/api/v1/bookings/{booking['id']}/approve", headers=admin_headers)
 
     _patch_stripe_checkout(monkeypatch)
     checkout_response = await client.post(f"/api/v1/bookings/{booking['id']}/checkout-session")
@@ -177,12 +180,13 @@ async def test_stripe_webhook_unhandled_event_type_returns_200(
     assert response.status_code == 200
 
 
-async def test_stripe_webhook_expired_event_returns_200_and_leaves_booking_pending(
+async def test_stripe_webhook_expired_event_returns_200_and_leaves_booking_approved(
     client: AsyncClient, admin_headers: dict[str, str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     owner = await _create_owner(client, admin_headers)
     apartment = await _create_apartment(client, admin_headers, owner["id"])
     booking = await _create_booking(client, apartment["id"])
+    await client.post(f"/api/v1/bookings/{booking['id']}/approve", headers=admin_headers)
 
     _patch_stripe_checkout(monkeypatch)
     checkout_response = await client.post(f"/api/v1/bookings/{booking['id']}/checkout-session")
@@ -200,4 +204,4 @@ async def test_stripe_webhook_expired_event_returns_200_and_leaves_booking_pendi
     assert webhook_response.status_code == 200
 
     booking_response = await client.get(f"/api/v1/bookings/{booking['id']}", headers=admin_headers)
-    assert booking_response.json()["status"] == BookingStatus.PENDING.value
+    assert booking_response.json()["status"] == BookingStatus.APPROVED.value

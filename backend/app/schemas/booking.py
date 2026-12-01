@@ -47,6 +47,8 @@ class BookingRead(BookingBase):
     # create_booking) — no multi-currency requirement exists anywhere in
     # the PRD yet. Read-only here; revisit if that changes.
     currency: str
+    approved_at: datetime | None
+    payment_deadline: datetime | None
     confirmed_at: datetime | None
     cancelled_at: datetime | None
     created_at: datetime

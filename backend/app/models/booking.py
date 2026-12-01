@@ -28,10 +28,30 @@ if TYPE_CHECKING:
 
 
 class BookingStatus(str, enum.Enum):
-    PENDING = "pending"
+    """Lifecycle of a request-to-book:
+
+    REQUESTED -> APPROVED (owner accepted, guest has `payment_deadline` to pay)
+              -> CONFIRMED (paid)  -> COMPLETED (stay over)
+    REQUESTED -> REJECTED (owner declined)
+    APPROVED  -> EXPIRED  (payment deadline passed; dates are released)
+    Any non-completed state can also go to CANCELLED.
+
+    Only APPROVED and CONFIRMED hold the dates (BLOCKING_STATUSES): a mere
+    request does not, so two guests may request the same nights and the owner
+    decides — approving one makes approving the other fail on the exclusion
+    constraint below.
+    """
+
+    REQUESTED = "requested"
+    APPROVED = "approved"
     CONFIRMED = "confirmed"
+    REJECTED = "rejected"
+    EXPIRED = "expired"
     CANCELLED = "cancelled"
     COMPLETED = "completed"
+
+
+BLOCKING_STATUSES = (BookingStatus.APPROVED, BookingStatus.CONFIRMED)
 
 
 class Booking(Base):
@@ -42,8 +62,8 @@ class Booking(Base):
         ),
         CheckConstraint("guest_count > 0", name="ck_bookings_guest_count_positive"),
         CheckConstraint("total_price > 0", name="ck_bookings_total_price_positive"),
-        # Prevents two 'confirmed' bookings for the same apartment from having
-        # overlapping date ranges, enforced atomically by Postgres itself — see
+        # Prevents two date-holding ('approved' or 'confirmed') bookings for
+        # the same apartment from having overlapping date ranges, enforced atomically by Postgres itself — see
         # docs/decisions.md Decision 027 for why this replaces any app-level check.
         ExcludeConstraint(
             (column("apartment_id"), "="),
@@ -51,9 +71,9 @@ class Booking(Base):
                 func.daterange(column("check_in_date"), column("check_out_date"), text("'[)'")),
                 "&&",
             ),
-            where=text("status = 'confirmed'"),
+            where=text("status IN ('approved', 'confirmed')"),
             using="gist",
-            name="ex_bookings_no_overlap_confirmed",
+            name="ex_bookings_no_overlap_confirmed",  # name kept: renaming buys nothing
         ),
     )
 
@@ -90,11 +110,17 @@ class Booking(Base):
             values_callable=lambda enum_cls: [member.value for member in enum_cls],
         ),
         nullable=False,
-        default=BookingStatus.PENDING,
-        server_default=BookingStatus.PENDING.value,
+        default=BookingStatus.REQUESTED,
+        server_default=BookingStatus.REQUESTED.value,
     )
     total_price: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
     currency: Mapped[str] = mapped_column(String(3), nullable=False)
+    # Set when the owner approves; the guest must pay before payment_deadline
+    # or the booking expires (see app/core/scheduler.py).
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    payment_deadline: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # Set once the check-in reminder email has been sent, so the scheduler

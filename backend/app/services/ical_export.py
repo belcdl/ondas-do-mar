@@ -3,7 +3,7 @@ from datetime import timedelta
 
 from icalendar import Calendar, Event
 
-from app.models.booking import BookingStatus
+from app.models.booking import BLOCKING_STATUSES
 from app.repositories.blocked_date import BlockedDateRepository
 from app.repositories.booking import BookingRepository
 
@@ -12,7 +12,7 @@ _PRODID = "-//Ondas do Mar//Availability Export//EN"
 
 class IcalExportService:
     """Step 1 of iCal sync: exports our own availability (confirmed bookings
-    + manually-blocked dates) as an iCal feed an external platform (e.g.
+    (approved or confirmed: both hold the dates) + manually-blocked dates) as an iCal feed an external platform (e.g.
     Booking.com) can subscribe to. Reading a feed FROM an external platform
     is step 2, not implemented here."""
 
@@ -30,7 +30,7 @@ class IcalExportService:
         calendar.add("version", "2.0")
 
         bookings = await self.booking_repository.list_all(
-            apartment_id=apartment_id, status=BookingStatus.CONFIRMED
+            apartment_id=apartment_id, statuses=BLOCKING_STATUSES
         )
         for booking in bookings:
             event = Event()

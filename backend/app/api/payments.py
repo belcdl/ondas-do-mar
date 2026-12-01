@@ -20,7 +20,7 @@ async def create_checkout_session(
 ) -> CheckoutSessionResponse:
     """Public — same reasoning as POST /bookings: guests have no accounts to
     authenticate with. 404 if the booking doesn't exist, 422 if it isn't
-    payable (not PENDING, or already paid)."""
+    payable (not approved by the owner, or already paid)."""
     checkout_url = await service.create_checkout_session(booking_id)
     return CheckoutSessionResponse(checkout_url=checkout_url)
 

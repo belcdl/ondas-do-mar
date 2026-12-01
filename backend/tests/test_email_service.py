@@ -150,3 +150,31 @@ async def test_send_checkin_reminder_swallows_send_failure(
         await EmailService().send_checkin_reminder(booking, apartment, owner)  # must not raise
 
     assert "smtp connection refused" in caplog.text
+
+
+async def test_booking_requested_emails_go_to_guest_and_owner(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls = []
+
+    async def fake_send_message(message, template_name) -> None:
+        calls.append((message, template_name))
+
+    monkeypatch.setattr(email_module, "send_message", fake_send_message)
+
+    booking = _booking(status=BookingStatus.REQUESTED, guest_phone="+34611111111")
+    apartment = _apartment()
+    owner = _owner()
+    service = EmailService()
+
+    await service.send_booking_requested(booking, apartment, owner)
+    await service.send_booking_request_to_owner(booking, apartment, owner)
+
+    (guest_message, guest_template), (owner_message, owner_template) = calls
+    assert guest_template == "booking_requested.html"
+    assert guest_message.recipients[0].email == booking.guest_email
+    assert owner_template == "booking_request_owner.html"
+    assert owner_message.recipients[0].email == owner.email
+    # The owner decides inside the authenticated panel — no emailed action link.
+    assert owner_message.template_body["panel_url"].endswith("/panel")
+    assert owner_message.template_body["guest_phone"] == "+34611111111"

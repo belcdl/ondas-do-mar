@@ -87,7 +87,7 @@ class AvailabilityService:
             if apartment.max_guests < guests:
                 continue
 
-            has_confirmed_booking = await self.booking_repository.has_confirmed_overlap(
+            has_confirmed_booking = await self.booking_repository.has_blocking_overlap(
                 apartment.id, check_in_date, last_night
             )
             if has_confirmed_booking:
@@ -138,12 +138,12 @@ class AvailabilityService:
         For each day: price is the covering RateRule's price_per_night, or
         None if no rule covers that day — the day is still returned (not
         skipped), so the frontend can render the gap. available is False if
-        the day falls inside a CONFIRMED booking (check_out_date is
-        exclusive, same semantics as has_confirmed_overlap elsewhere) or
+        the day falls inside an APPROVED/CONFIRMED booking (check_out_date is
+        exclusive, same semantics as has_blocking_overlap elsewhere) or
         inside a BlockedDate (inclusive on both ends, per its model); True
         otherwise. A day can be priced and unavailable at once — price is
-        informational and doesn't imply the day can be booked; a PENDING
-        booking never affects availability, only CONFIRMED ones do.
+        informational and doesn't imply the day can be booked; a REQUESTED
+        booking never affects availability, only approved/confirmed ones do.
 
         Reuses RateRuleService/BookingRepository/BlockedDateRepository as-is;
         doesn't duplicate any overlap logic.
@@ -153,7 +153,7 @@ class AvailabilityService:
         rate_rules = await self.rate_rule_service.list_rate_rules_covering_range(
             apartment_id, from_date, to_date
         )
-        bookings = await self.booking_repository.list_confirmed_overlapping(
+        bookings = await self.booking_repository.list_blocking_overlapping(
             apartment_id, from_date, to_date
         )
         blocked_dates = await self.blocked_date_repository.list_overlapping_range(

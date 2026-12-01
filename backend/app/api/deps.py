@@ -22,6 +22,7 @@ from app.repositories.booking import BookingRepository
 from app.repositories.ical_source import IcalSourceRepository
 from app.repositories.owner import OwnerRepository
 from app.repositories.owner_invitation import OwnerInvitationRepository
+from app.repositories.password_reset_token import PasswordResetTokenRepository
 from app.repositories.payment import PaymentRepository
 from app.repositories.rate_rule import RateRuleRepository
 from app.repositories.user import UserRepository
@@ -36,6 +37,7 @@ from app.services.ical_source import IcalSourceService
 from app.services.owner import OwnerService
 from app.services.payment import PaymentService
 from app.services.rate_rule import RateRuleService
+from app.services.password_reset import PasswordResetService
 from app.services.user import AuthenticationError, UserService
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl=f"{get_settings().api_v1_str}/auth/login")
@@ -144,8 +146,15 @@ def get_booking_service(
     apartment_repository: ApartmentRepository = Depends(get_apartment_repository),
     owner_repository: OwnerRepository = Depends(get_owner_repository),
     rate_rule_service: RateRuleService = Depends(get_rate_rule_service),
+    blocked_date_repository: BlockedDateRepository = Depends(get_blocked_date_repository),
 ) -> BookingService:
-    return BookingService(repository, apartment_repository, owner_repository, rate_rule_service)
+    return BookingService(
+        repository,
+        apartment_repository,
+        owner_repository,
+        rate_rule_service,
+        blocked_date_repository,
+    )
 
 
 def get_payment_repository(db: AsyncSession = Depends(get_db)) -> PaymentRepository:
@@ -163,6 +172,13 @@ def get_payment_service(
     email_service: EmailService = Depends(get_email_service),
 ) -> PaymentService:
     return PaymentService(repository, apartment_repository, booking_service, email_service)
+
+
+def get_password_reset_service(
+    user_repository: UserRepository = Depends(get_user_repository),
+    db: AsyncSession = Depends(get_db),
+) -> PasswordResetService:
+    return PasswordResetService(user_repository, PasswordResetTokenRepository(db))
 
 
 def get_user_service(repository: UserRepository = Depends(get_user_repository)) -> UserService:

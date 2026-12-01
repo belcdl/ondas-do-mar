@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.booking import BookingStatus
 from app.models.payment import PaymentStatus
 from app.repositories.apartment import ApartmentRepository
+from app.repositories.blocked_date import BlockedDateRepository
 from app.repositories.booking import BookingRepository
 from app.repositories.owner import OwnerRepository
 from app.repositories.owner_invitation import OwnerInvitationRepository
@@ -89,7 +90,15 @@ def _booking_service(db_session: AsyncSession) -> BookingService:
         ApartmentRepository(db_session),
         OwnerRepository(db_session),
         _rate_rule_service(db_session),
+        BlockedDateRepository(db_session),
     )
+
+
+async def _approved_booking(db_session: AsyncSession, apartment_id: uuid.UUID):
+    """A request the owner has approved — the only state a guest can pay from."""
+    service = _booking_service(db_session)
+    booking = await service.create_booking(_booking_payload(apartment_id))
+    return await service.approve_booking(booking.id)
 
 
 def _booking_payload(apartment_id: uuid.UUID, **overrides: object) -> BookingCreate:
@@ -166,7 +175,7 @@ async def test_create_checkout_session_creates_pending_payment(
     owner = await _make_owner(db_session)
     apartment = await _make_apartment(db_session, owner.id)
     await _make_rate_rule(db_session, apartment.id, price_per_night=Decimal("120.00"))
-    booking = await _booking_service(db_session).create_booking(_booking_payload(apartment.id))
+    booking = await _approved_booking(db_session, apartment.id)
 
     fake = _patch_stripe_checkout(monkeypatch)
     service = _payment_service(db_session)
@@ -213,7 +222,7 @@ async def test_create_checkout_session_retry_updates_existing_payment(
     owner = await _make_owner(db_session)
     apartment = await _make_apartment(db_session, owner.id)
     await _make_rate_rule(db_session, apartment.id)
-    booking = await _booking_service(db_session).create_booking(_booking_payload(apartment.id))
+    booking = await _approved_booking(db_session, apartment.id)
 
     fake = _patch_stripe_checkout(monkeypatch)
     service = _payment_service(db_session)
@@ -237,7 +246,7 @@ async def test_webhook_checkout_completed_confirms_booking(
     owner = await _make_owner(db_session)
     apartment = await _make_apartment(db_session, owner.id)
     await _make_rate_rule(db_session, apartment.id)
-    booking = await _booking_service(db_session).create_booking(_booking_payload(apartment.id))
+    booking = await _approved_booking(db_session, apartment.id)
 
     _patch_stripe_checkout(monkeypatch)
     service = _payment_service(db_session)
@@ -266,7 +275,7 @@ async def test_webhook_completed_event_schedules_booking_confirmation_email(
     owner = await _make_owner(db_session)
     apartment = await _make_apartment(db_session, owner.id)
     await _make_rate_rule(db_session, apartment.id)
-    booking = await _booking_service(db_session).create_booking(_booking_payload(apartment.id))
+    booking = await _approved_booking(db_session, apartment.id)
 
     fake_email_service = mock.Mock()
     fake_email_service.send_booking_confirmation = mock.Mock()
@@ -296,7 +305,7 @@ async def test_webhook_is_idempotent_on_duplicate_event(
     owner = await _make_owner(db_session)
     apartment = await _make_apartment(db_session, owner.id)
     await _make_rate_rule(db_session, apartment.id)
-    booking = await _booking_service(db_session).create_booking(_booking_payload(apartment.id))
+    booking = await _approved_booking(db_session, apartment.id)
 
     _patch_stripe_checkout(monkeypatch)
     service = _payment_service(db_session)
@@ -335,7 +344,7 @@ async def test_webhook_ignores_unhandled_event_types(
     owner = await _make_owner(db_session)
     apartment = await _make_apartment(db_session, owner.id)
     await _make_rate_rule(db_session, apartment.id)
-    booking = await _booking_service(db_session).create_booking(_booking_payload(apartment.id))
+    booking = await _approved_booking(db_session, apartment.id)
 
     event = {"type": "payment_intent.created", "data": {"object": {"id": "pi_test_999"}}}
     _patch_construct_event(monkeypatch, event)
@@ -344,7 +353,7 @@ async def test_webhook_ignores_unhandled_event_types(
     await service.handle_webhook_event(b"{}", "sig_header", BackgroundTasks())
 
     unchanged_booking = await _booking_service(db_session).get_booking(booking.id)
-    assert unchanged_booking.status == BookingStatus.PENDING
+    assert unchanged_booking.status == BookingStatus.APPROVED
     assert await PaymentRepository(db_session).get_by_booking_id(booking.id) is None
 
 
@@ -354,7 +363,7 @@ async def test_webhook_checkout_expired_marks_payment_failed(
     owner = await _make_owner(db_session)
     apartment = await _make_apartment(db_session, owner.id)
     await _make_rate_rule(db_session, apartment.id)
-    booking = await _booking_service(db_session).create_booking(_booking_payload(apartment.id))
+    booking = await _approved_booking(db_session, apartment.id)
 
     fake = _patch_stripe_checkout(monkeypatch)
     service = _payment_service(db_session)
@@ -368,7 +377,7 @@ async def test_webhook_checkout_expired_marks_payment_failed(
     assert payment.status == PaymentStatus.FAILED
 
     unchanged_booking = await _booking_service(db_session).get_booking(booking.id)
-    assert unchanged_booking.status == BookingStatus.PENDING
+    assert unchanged_booking.status == BookingStatus.APPROVED
 
     # The retry path (create_checkout_session's existing branch for any
     # non-SUCCEEDED payment) must still work after the failure.
@@ -391,7 +400,7 @@ async def test_webhook_expired_after_completed_is_noop(
     owner = await _make_owner(db_session)
     apartment = await _make_apartment(db_session, owner.id)
     await _make_rate_rule(db_session, apartment.id)
-    booking = await _booking_service(db_session).create_booking(_booking_payload(apartment.id))
+    booking = await _approved_booking(db_session, apartment.id)
 
     _patch_stripe_checkout(monkeypatch)
     service = _payment_service(db_session)

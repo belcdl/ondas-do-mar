@@ -6,6 +6,7 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.repositories.apartment import ApartmentRepository
+from app.repositories.blocked_date import BlockedDateRepository
 from app.repositories.booking import BookingRepository
 from app.repositories.owner import OwnerRepository
 from app.repositories.owner_invitation import OwnerInvitationRepository
@@ -69,6 +70,7 @@ def _booking_service(db_session: AsyncSession) -> BookingService:
         ApartmentRepository(db_session),
         OwnerRepository(db_session),
         _rate_rule_service(db_session),
+        BlockedDateRepository(db_session),
     )
 
 

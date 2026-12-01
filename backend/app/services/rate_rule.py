@@ -175,7 +175,7 @@ class RateRuleService:
 
     async def delete_rate_rule(self, rate_rule_id: uuid.UUID) -> None:
         rate_rule = await self.get_rate_rule(rate_rule_id)
-        has_confirmed_stay = await self.booking_repository.has_confirmed_overlap(
+        has_confirmed_stay = await self.booking_repository.has_blocking_overlap(
             rate_rule.apartment_id, rate_rule.start_date, rate_rule.end_date
         )
         if has_confirmed_stay:

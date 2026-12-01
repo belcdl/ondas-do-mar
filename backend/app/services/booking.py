@@ -1,14 +1,16 @@
 import secrets
 import uuid
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
 from sqlalchemy.exc import DataError, IntegrityError
 
+from app.core.config import get_settings
 from app.core.exceptions import BusinessRuleError, ConflictError, NotFoundError, ValidationError
 from app.models.apartment import Apartment
 from app.models.booking import Booking, BookingStatus
 from app.repositories.apartment import ApartmentRepository
+from app.repositories.blocked_date import BlockedDateRepository
 from app.repositories.booking import BookingRepository
 from app.repositories.owner import OwnerRepository
 from app.schemas.booking import BookingCreate, BookingUpdate
@@ -59,11 +61,13 @@ class BookingService:
         apartment_repository: ApartmentRepository,
         owner_repository: OwnerRepository,
         rate_rule_service: RateRuleService,
+        blocked_date_repository: BlockedDateRepository,
     ) -> None:
         self.repository = repository
         self.apartment_repository = apartment_repository
         self.owner_repository = owner_repository
         self.rate_rule_service = rate_rule_service
+        self.blocked_date_repository = blocked_date_repository
 
     async def _get_bookable_apartment(self, apartment_id: uuid.UUID) -> Apartment:
         apartment = await self.apartment_repository.get_by_id(apartment_id)
@@ -87,9 +91,26 @@ class BookingService:
         )
         return sum((night.price for night in nightly_prices), Decimal("0.00"))
 
+    async def _ensure_dates_free(
+        self, apartment_id: uuid.UUID, check_in: date, check_out: date
+    ) -> None:
+        """Nights [check_in, check_out) must not be held by an approved/
+        confirmed booking or sit inside a blocked range (manual or imported
+        from iCal). Pending *requests* don't count — see BookingStatus."""
+        last_night = check_out - timedelta(days=1)
+        if await self.repository.has_blocking_overlap(apartment_id, check_in, last_night):
+            raise ConflictError("These dates are not available for this apartment")
+        if await self.blocked_date_repository.list_overlapping_range(
+            apartment_id, check_in, last_night
+        ):
+            raise ConflictError("These dates are not available for this apartment")
+
     async def create_booking(self, data: BookingCreate) -> Booking:
+        """Creates a *request* (status REQUESTED): nothing is charged and the
+        dates are not held until the owner approves it."""
         self._validate_dates(data.check_in_date, data.check_out_date)
         apartment = await self._get_bookable_apartment(data.apartment_id)
+        await self._ensure_dates_free(apartment.id, data.check_in_date, data.check_out_date)
         total_price = await self._compute_total_price(
             apartment.id, data.check_in_date, data.check_out_date
         )
@@ -176,11 +197,50 @@ class BookingService:
         except IntegrityError as exc:
             raise _conflict_error_for(exc, default_message="Could not update booking") from exc
 
+    async def approve_booking(self, booking_id: uuid.UUID) -> Booking:
+        """Owner accepts a request: the dates are now held for the guest, who
+        has `payment_window_hours` to pay before the booking expires."""
+        booking = await self.get_booking(booking_id)
+        if booking.status == BookingStatus.APPROVED:
+            return booking
+        if booking.status != BookingStatus.REQUESTED:
+            raise InvalidBookingStatusTransitionError(
+                f"Cannot approve a booking with status '{booking.status.value}'"
+            )
+        # Re-checked here (not just at request time): the request may be days
+        # old, and an iCal sync or another approval may have taken the dates
+        # since. The exclusion constraint is the atomic backstop for races.
+        await self._ensure_dates_free(
+            booking.apartment_id, booking.check_in_date, booking.check_out_date
+        )
+        now = datetime.now(timezone.utc)
+        booking.status = BookingStatus.APPROVED
+        booking.approved_at = now
+        booking.payment_deadline = now + timedelta(hours=get_settings().payment_window_hours)
+        try:
+            return await self.repository.update(booking)
+        except IntegrityError as exc:
+            raise _conflict_error_for(exc, default_message="Could not approve booking") from exc
+
+    async def reject_booking(self, booking_id: uuid.UUID) -> Booking:
+        booking = await self.get_booking(booking_id)
+        if booking.status == BookingStatus.REJECTED:
+            return booking
+        if booking.status != BookingStatus.REQUESTED:
+            raise InvalidBookingStatusTransitionError(
+                f"Cannot reject a booking with status '{booking.status.value}'"
+            )
+        booking.status = BookingStatus.REJECTED
+        return await self.repository.update(booking)
+
     async def confirm_booking(self, booking_id: uuid.UUID) -> Booking:
+        """Marks a booking as paid/confirmed. Normally reached from APPROVED
+        (the Stripe webhook); also accepted from REQUESTED so an owner can
+        confirm a booking settled outside the platform."""
         booking = await self.get_booking(booking_id)
         if booking.status == BookingStatus.CONFIRMED:
             return booking
-        if booking.status != BookingStatus.PENDING:
+        if booking.status not in (BookingStatus.REQUESTED, BookingStatus.APPROVED):
             raise InvalidBookingStatusTransitionError(
                 f"Cannot confirm a booking with status '{booking.status.value}'"
             )

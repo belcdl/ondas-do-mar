@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.exceptions import ConflictError
 from app.models.booking import BookingStatus
 from app.repositories.apartment import ApartmentRepository
+from app.repositories.blocked_date import BlockedDateRepository
 from app.repositories.booking import BookingRepository
 from app.repositories.owner import OwnerRepository
 from app.repositories.owner_invitation import OwnerInvitationRepository
@@ -71,6 +72,7 @@ def _booking_service(db_session: AsyncSession) -> BookingService:
         ApartmentRepository(db_session),
         OwnerRepository(db_session),
         _rate_rule_service(db_session),
+        BlockedDateRepository(db_session),
     )
 
 
@@ -111,7 +113,7 @@ async def test_booking_lifecycle(db_session: AsyncSession) -> None:
     service = _booking_service(db_session)
 
     created = await service.create_booking(_booking_payload(apartment.id))
-    assert created.status == BookingStatus.PENDING
+    assert created.status == BookingStatus.REQUESTED
     assert created.owner_id == owner.id
     assert created.confirmation_code
     assert created.total_price == Decimal("450.00")
@@ -297,8 +299,8 @@ async def test_two_pending_overlapping_bookings_are_allowed(db_session: AsyncSes
         )
     )
 
-    assert booking_a.status == BookingStatus.PENDING
-    assert booking_b.status == BookingStatus.PENDING
+    assert booking_a.status == BookingStatus.REQUESTED
+    assert booking_b.status == BookingStatus.REQUESTED
 
 
 async def test_cancelled_booking_no_longer_blocks_confirmation(db_session: AsyncSession) -> None:
@@ -380,7 +382,7 @@ async def test_list_bookings_filters(db_session: AsyncSession) -> None:
     by_owner = await service.list_bookings(owner_id=owner.id)
     assert any(b.id == booking.id for b in by_owner)
 
-    by_status = await service.list_bookings(booking_status=BookingStatus.PENDING)
+    by_status = await service.list_bookings(booking_status=BookingStatus.REQUESTED)
     assert any(b.id == booking.id for b in by_status)
     by_wrong_status = await service.list_bookings(booking_status=BookingStatus.CONFIRMED)
     assert all(b.id != booking.id for b in by_wrong_status)
@@ -552,3 +554,56 @@ async def test_booking_create_ignores_client_supplied_total_price(
 
     booking = await service.create_booking(payload)
     assert booking.total_price == Decimal("450.00")
+
+
+async def test_approve_sets_deadline_and_holds_the_dates(db_session: AsyncSession) -> None:
+    owner = await _make_owner(db_session)
+    apartment = await _make_apartment(db_session, owner.id)
+    await _make_rate_rule(db_session, apartment.id)
+    service = _booking_service(db_session)
+    booking = await service.create_booking(_booking_payload(apartment.id))
+    assert booking.status == BookingStatus.REQUESTED
+    assert booking.payment_deadline is None
+
+    approved = await service.approve_booking(booking.id)
+
+    assert approved.status == BookingStatus.APPROVED
+    assert approved.approved_at is not None
+    assert approved.payment_deadline is not None
+    assert (approved.payment_deadline - approved.approved_at).total_seconds() == 24 * 3600
+    # Held: a new request on the same nights is refused up front.
+    with pytest.raises(ConflictError):
+        await service.create_booking(_booking_payload(apartment.id))
+    # Idempotent.
+    assert (await service.approve_booking(booking.id)).status == BookingStatus.APPROVED
+
+
+async def test_requests_do_not_hold_dates_but_only_one_can_be_approved(
+    db_session: AsyncSession,
+) -> None:
+    owner = await _make_owner(db_session)
+    apartment = await _make_apartment(db_session, owner.id)
+    await _make_rate_rule(db_session, apartment.id)
+    service = _booking_service(db_session)
+    first = await service.create_booking(_booking_payload(apartment.id))
+    second = await service.create_booking(_booking_payload(apartment.id, guest_email="b@example.com"))
+
+    await service.approve_booking(first.id)
+
+    with pytest.raises(ConflictError):
+        await service.approve_booking(second.id)
+    # The loser stays a plain request the owner can reject.
+    assert (await service.get_booking(second.id)).status == BookingStatus.REQUESTED
+    assert (await service.reject_booking(second.id)).status == BookingStatus.REJECTED
+
+
+async def test_rejected_request_cannot_be_approved(db_session: AsyncSession) -> None:
+    owner = await _make_owner(db_session)
+    apartment = await _make_apartment(db_session, owner.id)
+    await _make_rate_rule(db_session, apartment.id)
+    service = _booking_service(db_session)
+    booking = await service.create_booking(_booking_payload(apartment.id))
+    await service.reject_booking(booking.id)
+
+    with pytest.raises(InvalidBookingStatusTransitionError):
+        await service.approve_booking(booking.id)

@@ -82,7 +82,7 @@ async def test_create_booking(client: AsyncClient, admin_headers: dict[str, str]
     owner = await _create_owner(client, admin_headers)
     apartment = await _create_apartment(client, admin_headers, owner["id"])
     booking = await _create_booking(client, apartment["id"])
-    assert booking["status"] == "pending"
+    assert booking["status"] == "requested"
     assert booking["owner_id"] == owner["id"]
     assert uuid.UUID(booking["id"])
     assert booking["confirmation_code"]
@@ -226,7 +226,7 @@ async def test_list_bookings_filter_by_status(
     assert [b["id"] for b in confirmed_response.json()] == [booking["id"]]
 
     pending_response = await client.get(
-        "/api/v1/bookings", params={"status": "pending"}, headers=admin_headers
+        "/api/v1/bookings", params={"status": "requested"}, headers=admin_headers
     )
     assert booking["id"] not in [b["id"] for b in pending_response.json()]
 
@@ -379,8 +379,8 @@ async def test_pending_overlapping_bookings_can_both_be_created(
         check_out_date=str(date.today() + timedelta(days=37)),
     )
 
-    assert booking_a["status"] == "pending"
-    assert booking_b["status"] == "pending"
+    assert booking_a["status"] == "requested"
+    assert booking_b["status"] == "requested"
 
 
 async def test_cancelled_booking_frees_dates_for_confirmation(

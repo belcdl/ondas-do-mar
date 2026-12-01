@@ -81,6 +81,13 @@ async function onSubmit() {
           :loading="isSubmitting"
           :label="t('login.submit')"
         />
+
+        <NuxtLinkLocale
+          to="/forgot-password"
+          class="rounded text-center text-sm text-brand-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
+        >
+          {{ t('login.forgot') }}
+        </NuxtLinkLocale>
       </form>
     </UCard>
   </div>

@@ -4,7 +4,8 @@
     "email": "Correo electrónico",
     "password": "Contraseña",
     "submit": "Entrar",
-    "error": "Email o contraseña incorrectos"
+    "error": "Email o contraseña incorrectos",
+    "forgot": "¿Has olvidado tu contraseña?"
   },
   "panel": {
     "greeting": "Hola, {name}",
@@ -282,9 +283,9 @@
     "email": "Correo electrónico",
     "phone": "Teléfono",
     "phoneRequired": "El teléfono es obligatorio",
-    "submit": "Confirmar y pagar",
-    "conflictError": "Esas fechas ya no están disponibles. Por favor, vuelve a comprobar la disponibilidad.",
-    "submitError": "No se pudo completar la reserva",
+    "submit": "Solicitar reserva",
+    "conflictError": "Esas fechas ya no están disponibles. Elige otras fechas en el calendario.",
+    "submitError": "No se pudo enviar la solicitud",
     "seoTitle": "Reservar {name}",
     "title": "Reserva tu estancia",
     "backToListing": "Volver al apartamento",
@@ -295,7 +296,7 @@
     "summaryEmpty": "Elige tus fechas en el calendario para ver el precio.",
     "checkingPrice": "Calculando el precio…",
     "nightsCount": "{count} noche | {count} noches",
-    "submitNote": "Te llevaremos a una página de pago segura."
+    "submitNote": "No se te cobrará nada ahora. El anfitrión revisará tu solicitud y te responderá por correo; si la aprueba, tendrás 24 horas para pagar."
   },
   "bookingCalendar": {
     "hintStart": "Elige tu día de llegada",
@@ -420,5 +421,45 @@
     "maxGuestsLabel": "Huéspedes máx.",
     "empty": "No hay apartamentos disponibles en este momento.",
     "loadError": "No se pudieron cargar los apartamentos."
+  },
+  "requestSent": {
+    "title": "¡Solicitud enviada!",
+    "intro": "Hemos enviado tu solicitud al anfitrión. Te hemos escrito un correo de confirmación y recibirás la respuesta en breve.",
+    "noCharge": "Todavía no se ha realizado ningún cargo. Si el anfitrión aprueba la solicitud, te enviaremos un enlace para pagar (tendrás 24 horas).",
+    "referenceLabel": "Referencia",
+    "notFound": "No se ha encontrado la solicitud.",
+    "backHome": "Volver al inicio",
+    "apartmentFallback": "tu apartamento"
+  },
+  "forgotPassword": {
+    "title": "Recupera tu contraseña",
+    "intro": "Escribe tu correo y, si tiene una cuenta, te enviaremos un enlace para elegir una contraseña nueva.",
+    "email": "Correo electrónico",
+    "submit": "Enviar enlace",
+    "sent": "Si ese correo tiene una cuenta, te hemos enviado un enlace. Revisa también la carpeta de spam.",
+    "error": "No se pudo enviar la solicitud. Inténtalo de nuevo.",
+    "back": "Volver a iniciar sesión"
+  },
+  "resetPassword": {
+    "title": "Elige una contraseña nueva",
+    "password": "Nueva contraseña",
+    "confirm": "Repite la contraseña",
+    "hint": "Mínimo 8 caracteres, con una mayúscula, un número y un símbolo.",
+    "submit": "Guardar contraseña",
+    "mismatch": "Las contraseñas no coinciden.",
+    "invalidLink": "Este enlace no es válido o ha caducado. Pide uno nuevo.",
+    "weak": "La contraseña no cumple los requisitos.",
+    "done": "Contraseña actualizada. Ya puedes iniciar sesión.",
+    "requestNew": "Pedir un enlace nuevo",
+    "toLogin": "Ir a iniciar sesión"
+  },
+  "acceptInvitation": {
+    "title": "Bienvenido a Ondas do Mar",
+    "intro": "Crea tu contraseña para acceder al panel de propietario.",
+    "fullName": "Tu nombre",
+    "submit": "Crear cuenta y entrar",
+    "missingToken": "Falta el enlace de invitación. Pídele uno al administrador.",
+    "invalid": "Esta invitación no es válida, ya se usó o ha caducado. Pide una nueva.",
+    "weak": "La contraseña no cumple los requisitos."
   }
 }

@@ -6,7 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import DataError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.booking import Booking, BookingStatus
+from app.models.booking import BLOCKING_STATUSES, Booking, BookingStatus
 
 
 class BookingRepository:
@@ -40,6 +40,7 @@ class BookingRepository:
         apartment_id: uuid.UUID | None = None,
         owner_id: uuid.UUID | None = None,
         status: BookingStatus | None = None,
+        statuses: Sequence[BookingStatus] | None = None,
         check_in_from: date | None = None,
         check_in_to: date | None = None,
         guest_email: str | None = None,
@@ -51,6 +52,8 @@ class BookingRepository:
             stmt = stmt.where(Booking.owner_id == owner_id)
         if status is not None:
             stmt = stmt.where(Booking.status == status)
+        if statuses is not None:
+            stmt = stmt.where(Booking.status.in_(statuses))
         if check_in_from is not None:
             stmt = stmt.where(Booking.check_in_date >= check_in_from)
         if check_in_to is not None:
@@ -60,17 +63,17 @@ class BookingRepository:
         result = await self.db.execute(stmt)
         return result.scalars().all()
 
-    async def has_confirmed_overlap(
+    async def has_blocking_overlap(
         self, apartment_id: uuid.UUID, start_date: date, end_date: date
     ) -> bool:
-        """True if a CONFIRMED booking for apartment_id has at least one
+        """True if an APPROVED or CONFIRMED booking for apartment_id has at least one
         stayed night inside [start_date, end_date] (inclusive on both ends,
         matching rate_rules' date semantics — check_out_date itself isn't a
         stayed night, hence the strict '>' below)."""
         stmt = (
             select(Booking.id)
             .where(Booking.apartment_id == apartment_id)
-            .where(Booking.status == BookingStatus.CONFIRMED)
+            .where(Booking.status.in_(BLOCKING_STATUSES))
             .where(Booking.check_in_date <= end_date)
             .where(Booking.check_out_date > start_date)
             .limit(1)
@@ -78,19 +81,19 @@ class BookingRepository:
         result = await self.db.execute(stmt)
         return result.scalar_one_or_none() is not None
 
-    async def list_confirmed_overlapping(
+    async def list_blocking_overlapping(
         self, apartment_id: uuid.UUID, start_date: date, end_date: date
     ) -> Sequence[Booking]:
-        """CONFIRMED bookings for apartment_id with at least one stayed night
+        """APPROVED/CONFIRMED bookings for apartment_id with at least one stayed night
         inside [start_date, end_date] (inclusive on both ends). Same overlap
-        predicate as has_confirmed_overlap, returning the matching rows
+        predicate as has_blocking_overlap, returning the matching rows
         instead of a bool — used where the caller needs to know which nights
         each booking actually covers (e.g. AvailabilityService's pricing
         calendar), not just whether any overlap exists."""
         stmt = (
             select(Booking)
             .where(Booking.apartment_id == apartment_id)
-            .where(Booking.status == BookingStatus.CONFIRMED)
+            .where(Booking.status.in_(BLOCKING_STATUSES))
             .where(Booking.check_in_date <= end_date)
             .where(Booking.check_out_date > start_date)
             .order_by(Booking.check_in_date)

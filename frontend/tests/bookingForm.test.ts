@@ -51,7 +51,7 @@ describe('apartamentos/[id]/reservar page', () => {
     clearNuxtData()
   })
 
-  it('checks availability, submits the booking and redirects to the Stripe checkout URL', async () => {
+  it('checks availability, sends the booking request and goes to the request-sent page (no payment yet)', async () => {
     const component = await mountWithApartment()
 
     mockApi.mockResolvedValueOnce([AVAILABILITY_RESULT]) // GET /availability/search
@@ -67,8 +67,7 @@ describe('apartamentos/[id]/reservar page', () => {
     expect(component.text()).toContain('300 €')
     expect(component.text()).toContain('3 noches')
 
-    mockApi.mockResolvedValueOnce({ id: 'booking-1' }) // POST /bookings
-    mockApi.mockResolvedValueOnce({ checkout_url: 'https://checkout.stripe.com/session-abc' }) // POST checkout-session
+    mockApi.mockResolvedValueOnce({ id: 'booking-1', confirmation_code: 'ABCD1234' }) // POST /bookings
 
     component.setupState.guestFullName.value = 'Jane Doe'
     component.setupState.guestEmail.value = 'jane@example.com'
@@ -87,11 +86,11 @@ describe('apartamentos/[id]/reservar page', () => {
         check_out_date: '2026-09-04',
       },
     })
-    expect(mockApi).toHaveBeenNthCalledWith(5, '/bookings/booking-1/checkout-session', {
-      method: 'POST',
-    })
-    expect(mockNavigateTo).toHaveBeenCalledWith('https://checkout.stripe.com/session-abc', {
-      external: true,
+    // Request-to-book: no Stripe session is created here — the owner has to approve first.
+    expect(mockApi).toHaveBeenCalledTimes(4)
+    expect(mockNavigateTo).toHaveBeenCalledWith({
+      path: '/solicitud-enviada',
+      query: { code: 'ABCD1234' },
     })
   })
 

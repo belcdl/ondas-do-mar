@@ -70,8 +70,8 @@ def _owner_context(owner: Owner) -> dict:
 
 
 class EmailService:
-    """Sends guest-facing transactional emails (booking confirmation,
-    check-in reminder). Sender and Reply-To are always the shared inbox
+    """Sends transactional emails (request received, new-request alert to the
+    owner, booking confirmation, check-in reminder). Sender and Reply-To are always the shared inbox
     (Settings.smtp_from_email/smtp_from_name), never the owner's own email —
     the owner is BCC'd only so they have a record, not as the primary
     contact. Never raises: a send failure is logged and swallowed so it can
@@ -82,6 +82,76 @@ class EmailService:
     Templates (app/templates/emails/) are Spanish-only for now, no i18n —
     revisit once the guest-facing frontend grows a second locale worth
     mirroring in email."""
+
+    async def send_password_reset(self, email: str, full_name: str, raw_token: str) -> None:
+        settings = get_settings()
+        message = MessageSchema(
+            subject="Restablece tu contraseña — Ondas do Mar",
+            recipients=[email],
+            subtype=MessageType.html,
+            template_body={
+                "full_name": full_name,
+                "reset_url": f"{settings.frontend_base_url}/reset-password?token={raw_token}",
+                "expire_minutes": settings.password_reset_expire_minutes,
+            },
+        )
+        try:
+            await send_message(message, "password_reset.html")
+        except Exception as exc:
+            logger.warning("Could not send password reset email: %s", exc)
+
+    async def send_booking_requested(
+        self, booking: Booking, apartment: Apartment, owner: Owner
+    ) -> None:
+        """Guest-facing acknowledgement: the request was received, nothing
+        has been charged, the owner will answer soon."""
+        message = MessageSchema(
+            subject=f"Hemos recibido tu solicitud de reserva — {apartment.name}",
+            recipients=[booking.guest_email],
+            reply_to=[get_settings().smtp_from_email],
+            subtype=MessageType.html,
+            template_body={
+                "booking": _booking_context(booking),
+                "apartment": _apartment_context(apartment),
+            },
+        )
+        try:
+            await send_message(message, "booking_requested.html")
+        except Exception as exc:
+            logger.warning(
+                "Could not send booking-requested email for booking %s: %s", booking.id, exc
+            )
+
+    async def send_booking_request_to_owner(
+        self, booking: Booking, apartment: Apartment, owner: Owner
+    ) -> None:
+        """Owner-facing alert. Deliberately carries no approve/reject link:
+        decisions are taken inside the authenticated owner panel, so there is
+        no emailed credential to leak or to be triggered by a link scanner."""
+        settings = get_settings()
+        message = MessageSchema(
+            subject=f"Nueva solicitud de reserva — {apartment.name}",
+            recipients=[owner.email],
+            reply_to=[settings.smtp_from_email],
+            subtype=MessageType.html,
+            template_body={
+                "booking": _booking_context(booking),
+                "guest_email": booking.guest_email,
+                "guest_phone": booking.guest_phone,
+                "apartment": _apartment_context(apartment),
+                "owner": _owner_context(owner),
+                "panel_url": f"{settings.frontend_base_url}/panel",
+                "payment_window_hours": settings.payment_window_hours,
+            },
+        )
+        try:
+            await send_message(message, "booking_request_owner.html")
+        except Exception as exc:
+            logger.warning(
+                "Could not send booking-request email to owner for booking %s: %s",
+                booking.id,
+                exc,
+            )
 
     async def send_booking_confirmation(
         self, booking: Booking, apartment: Apartment, owner: Owner

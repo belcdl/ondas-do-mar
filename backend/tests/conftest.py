@@ -146,3 +146,17 @@ def admin_headers(admin_user: User) -> dict[str, str]:
     specifically exercise owner-vs-owner or owner-vs-admin authorization
     build their own owner-role users and headers via auth_headers_for()."""
     return auth_headers_for(admin_user)
+
+
+@pytest.fixture(autouse=True)
+def _no_real_email(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Dev .env points SMTP at the Mailpit container; tests must never try to
+    reach it (a request would otherwise block on a connection attempt). Tests
+    that care about email monkeypatch send_message themselves, which overrides
+    this."""
+    from app.services import email as email_module
+
+    async def _skip(message, template_name) -> None:
+        return None
+
+    monkeypatch.setattr(email_module, "send_message", _skip)

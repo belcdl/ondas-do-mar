@@ -4,7 +4,8 @@
     "email": "Email",
     "password": "Password",
     "submit": "Log in",
-    "error": "Incorrect email or password"
+    "error": "Incorrect email or password",
+    "forgot": "Forgot your password?"
   },
   "panel": {
     "greeting": "Hello, {name}",
@@ -282,9 +283,9 @@
     "email": "Email",
     "phone": "Phone",
     "phoneRequired": "Phone is required",
-    "submit": "Confirm and pay",
-    "conflictError": "Those dates are no longer available. Please check availability again.",
-    "submitError": "Could not complete the booking",
+    "submit": "Request to book",
+    "conflictError": "Those dates are no longer available. Please pick other dates on the calendar.",
+    "submitError": "Could not send the request",
     "seoTitle": "Book {name}",
     "title": "Book your stay",
     "backToListing": "Back to the apartment",
@@ -295,7 +296,7 @@
     "summaryEmpty": "Pick your dates on the calendar to see the price.",
     "checkingPrice": "Working out the price…",
     "nightsCount": "{count} night | {count} nights",
-    "submitNote": "You'll be taken to a secure payment page."
+    "submitNote": "You won't be charged now. The host will review your request and reply by email; if approved, you'll have 24 hours to pay."
   },
   "bookingCalendar": {
     "hintStart": "Choose your arrival day",
@@ -420,5 +421,45 @@
     "maxGuestsLabel": "Max guests",
     "empty": "There are no apartments available right now.",
     "loadError": "Could not load apartments."
+  },
+  "requestSent": {
+    "title": "Request sent!",
+    "intro": "We've sent your request to the host. You'll get a confirmation email, and an answer shortly.",
+    "noCharge": "You haven't been charged yet. If the host approves, we'll email you a link to pay (you'll have 24 hours).",
+    "referenceLabel": "Reference",
+    "notFound": "Request not found.",
+    "backHome": "Back to home",
+    "apartmentFallback": "your apartment"
+  },
+  "forgotPassword": {
+    "title": "Recover your password",
+    "intro": "Enter your email and, if it has an account, we'll send you a link to choose a new password.",
+    "email": "Email",
+    "submit": "Send link",
+    "sent": "If that email has an account, we've sent you a link. Check your spam folder too.",
+    "error": "Could not send the request. Please try again.",
+    "back": "Back to sign in"
+  },
+  "resetPassword": {
+    "title": "Choose a new password",
+    "password": "New password",
+    "confirm": "Repeat the password",
+    "hint": "At least 8 characters, with an uppercase letter, a number and a symbol.",
+    "submit": "Save password",
+    "mismatch": "The passwords don't match.",
+    "invalidLink": "This link is invalid or has expired. Request a new one.",
+    "weak": "The password doesn't meet the requirements.",
+    "done": "Password updated. You can now sign in.",
+    "requestNew": "Request a new link",
+    "toLogin": "Go to sign in"
+  },
+  "acceptInvitation": {
+    "title": "Welcome to Ondas do Mar",
+    "intro": "Create your password to access the owner panel.",
+    "fullName": "Your name",
+    "submit": "Create account and sign in",
+    "missingToken": "The invitation link is missing. Ask the administrator for one.",
+    "invalid": "This invitation is invalid, already used or expired. Ask for a new one.",
+    "weak": "The password doesn't meet the requirements."
   }
 }

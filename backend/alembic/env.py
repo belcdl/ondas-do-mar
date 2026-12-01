@@ -17,6 +17,7 @@ from app.models import (  # noqa: F401
     ical_source,
     owner,
     owner_invitation,
+    password_reset_token,
     payment,
     rate_rule,
     user,

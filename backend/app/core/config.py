@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     algorithm: str = "HS256"
     access_token_expire_minutes: int = 30
     invitation_token_expire_hours: int = 168
+    password_reset_expire_minutes: int = 60
 
     stripe_secret_key: str | None = None
     stripe_publishable_key: str | None = None
@@ -41,6 +42,10 @@ class Settings(BaseSettings):
 
     media_root: str = "/app/media"
     media_public_base_url: str = "http://localhost:8000/media"
+
+    # Hours a guest has to pay once the owner approves a request; after that
+    # the booking expires and the dates are released.
+    payment_window_hours: int = 24
 
     # How often the background job re-reads every IcalSource's feed and
     # reconciles it into BlockedDate rows (app/core/scheduler.py).

@@ -22,6 +22,7 @@ from app.models.apartment import Apartment
 from app.models.booking import Booking
 from app.models.owner import Owner
 from app.repositories.apartment import ApartmentRepository
+from app.repositories.blocked_date import BlockedDateRepository
 from app.repositories.booking import BookingRepository
 from app.repositories.owner import OwnerRepository
 from app.repositories.owner_invitation import OwnerInvitationRepository
@@ -44,6 +45,7 @@ async def _confirm(booking_id: uuid.UUID) -> str:
             ApartmentRepository(session),
             OwnerRepository(session),
             RateRuleService(RateRuleRepository(session), BookingRepository(session)),
+            BlockedDateRepository(session),
         )
         try:
             await service.confirm_booking(booking_id)
@@ -96,6 +98,7 @@ async def test_exclude_constraint_rejects_concurrent_overlapping_confirmations()
             ApartmentRepository(setup_session),
             OwnerRepository(setup_session),
             RateRuleService(RateRuleRepository(setup_session), BookingRepository(setup_session)),
+            BlockedDateRepository(setup_session),
         )
         booking_a = await booking_service.create_booking(
             BookingCreate(

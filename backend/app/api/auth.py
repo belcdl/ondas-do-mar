@@ -1,8 +1,10 @@
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, BackgroundTasks, Depends, status
 from fastapi.security import OAuth2PasswordRequestForm
 
 from app.api.deps import (
     get_current_active_user,
+    get_email_service,
+    get_password_reset_service,
     get_owner_service,
     get_user_service,
     require_admin,
@@ -11,7 +13,14 @@ from app.api.deps import (
 from app.models.user import User
 from app.schemas.owner_invitation import AcceptInvitationRequest
 from app.schemas.token import Token
-from app.schemas.user import AdminPasswordResetRequest, UserRead
+from app.schemas.user import (
+    AdminPasswordResetRequest,
+    ForgotPasswordRequest,
+    ResetPasswordRequest,
+    UserRead,
+)
+from app.services.email import EmailService
+from app.services.password_reset import PasswordResetService
 from app.services.owner import OwnerService
 from app.services.user import UserService
 
@@ -44,6 +53,33 @@ async def accept_invitation(
         data.token, data.password, data.full_name
     )
     return Token(access_token=access_token)
+
+
+@router.post("/forgot-password", status_code=status.HTTP_202_ACCEPTED)
+async def forgot_password(
+    data: ForgotPasswordRequest,
+    background_tasks: BackgroundTasks,
+    service: PasswordResetService = Depends(get_password_reset_service),
+    email_service: EmailService = Depends(get_email_service),
+) -> dict[str, str]:
+    """Public. Emails a one-hour reset link if the address belongs to an
+    active account. The response is identical whether or not it does, so the
+    endpoint can't be used to discover which emails are registered."""
+    issued = await service.request_reset(data.email)
+    if issued is not None:
+        raw_token, email, full_name = issued
+        background_tasks.add_task(email_service.send_password_reset, email, full_name, raw_token)
+    return {"detail": "If that email has an account, a reset link is on its way"}
+
+
+@router.post("/reset-password", status_code=status.HTTP_204_NO_CONTENT)
+async def reset_password(
+    data: ResetPasswordRequest,
+    service: PasswordResetService = Depends(get_password_reset_service),
+) -> None:
+    """Public — the single-use token from the email is the credential. 404 if
+    it is unknown, already used or expired, 422 if the new password is weak."""
+    await service.reset_password(data.token, data.new_password)
 
 
 @router.post(

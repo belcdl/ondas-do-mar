@@ -127,7 +127,7 @@ async function onSubmitBooking() {
   showConflictError.value = false
   isSubmittingBooking.value = true
   try {
-    const booking = await api<{ id: string }>('/bookings', {
+    const booking = await api<{ id: string; confirmation_code: string }>('/bookings', {
       method: 'POST',
       body: {
         apartment_id: apartmentId,
@@ -140,17 +140,17 @@ async function onSubmitBooking() {
       },
     })
 
-    const session = await api<{ checkout_url: string }>(
-      `/bookings/${booking.id}/checkout-session`,
-      { method: 'POST' },
-    )
-
-    await navigateTo(session.checkout_url, { external: true })
+    // Request-to-book: nothing is charged here. The owner approves in the
+    // panel and the guest is then emailed a link to pay.
+    await navigateTo({
+      path: localePath('/solicitud-enviada'),
+      query: { code: booking.confirmation_code },
+    })
   } catch (error) {
     if (isConflict(error)) {
-      // Someone else booked these dates while the guest was filling in the
-      // form — the availability just shown is stale, so hide Phase 2 again
-      // rather than let them resubmit against dates that no longer hold.
+      // The dates were approved for someone else while the guest was filling
+      // in the form — the availability just shown is stale, so hide the
+      // details step again rather than let them resubmit.
       showConflictError.value = true
       hasCheckedAvailability.value = false
       availabilityResult.value = null
