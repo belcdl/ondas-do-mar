@@ -5,6 +5,7 @@ from decimal import Decimal
 
 import pytest
 
+from app.core.config import get_settings
 from app.models.apartment import Apartment
 from app.models.booking import Booking, BookingStatus
 from app.models.owner import Owner
@@ -75,7 +76,8 @@ async def test_send_booking_confirmation_renders_with_correct_data(
     assert template_name == "booking_confirmation.html"
     assert message.recipients[0].email == booking.guest_email
     assert message.bcc[0].email == owner.email
-    assert message.reply_to[0].email == "no-reply@ondasdomar.com"
+    # Read from settings, not hard-coded: the dev .env sets its own sender.
+    assert message.reply_to[0].email == get_settings().smtp_from_email
     assert message.template_body["booking"]["confirmation_code"] == booking.confirmation_code
     assert message.template_body["booking"]["check_in_date"] == "2026-09-01"
     assert message.template_body["apartment"]["name"] == apartment.name
@@ -108,7 +110,8 @@ async def test_send_checkin_reminder_renders_with_correct_data(
     assert template_name == "checkin_reminder.html"
     assert message.recipients[0].email == booking.guest_email
     assert message.bcc[0].email == owner.email
-    assert message.reply_to[0].email == "no-reply@ondasdomar.com"
+    # Read from settings, not hard-coded: the dev .env sets its own sender.
+    assert message.reply_to[0].email == get_settings().smtp_from_email
     assert message.template_body["booking"]["confirmation_code"] == booking.confirmation_code
     assert message.template_body["owner"]["full_name"] == owner.full_name
 

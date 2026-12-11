@@ -7,6 +7,13 @@ export default defineNuxtConfig({
 
   css: ['~/assets/css/main.css'],
 
+  // The whole design (white surfaces, brand blues) is light-only. Without
+  // this, Nuxt UI follows the visitor's OS — and remembers it in their
+  // browser — and renders inputs/labels in dark-mode colours on top of our
+  // hard-coded light backgrounds. Disabling the colour-mode module outright
+  // means no `.dark` class is ever applied.
+  ui: { colorMode: false },
+
   app: {
     head: {
       title: 'Ondas do Mar',

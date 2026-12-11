@@ -194,3 +194,125 @@ async def test_delete_rate_rule_blocked_by_confirmed_booking(
 
     response = await client.delete(f"/api/v1/rate-rules/{rate_rule['id']}", headers=admin_headers)
     assert response.status_code == 409
+
+
+def _day(offset: int) -> str:
+    return str(date.today() + timedelta(days=offset))
+
+
+def _span(rule: dict) -> tuple[str, str, str]:
+    return rule["start_date"], rule["end_date"], rule["price_per_night"]
+
+
+async def _set_range(
+    client: AsyncClient, headers: dict[str, str], apartment_id: str, start: int, end: int, price: str
+):
+    return await client.put(
+        f"/api/v1/apartments/{apartment_id}/rate-rules/range",
+        json={"start_date": _day(start), "end_date": _day(end), "price_per_night": price},
+        headers=headers,
+    )
+
+
+async def test_set_price_for_range_in_empty_calendar(
+    client: AsyncClient, admin_headers: dict[str, str]
+) -> None:
+    owner = await _create_owner(client, admin_headers)
+    apartment = await _create_apartment(client, admin_headers, owner["id"])
+
+    response = await _set_range(client, admin_headers, apartment["id"], 10, 20, "100.00")
+
+    assert response.status_code == 200
+    assert [_span(r) for r in response.json()] == [(_day(10), _day(20), "100.00")]
+
+
+async def test_set_price_inside_an_existing_rule_splits_it(
+    client: AsyncClient, admin_headers: dict[str, str]
+) -> None:
+    """A one-night special price (a bridge) on top of a season keeps both sides."""
+    owner = await _create_owner(client, admin_headers)
+    apartment = await _create_apartment(client, admin_headers, owner["id"])
+    await _set_range(client, admin_headers, apartment["id"], 10, 30, "100.00")
+
+    response = await _set_range(client, admin_headers, apartment["id"], 15, 16, "150.00")
+
+    assert [_span(r) for r in response.json()] == [
+        (_day(10), _day(14), "100.00"),
+        (_day(15), _day(16), "150.00"),
+        (_day(17), _day(30), "100.00"),
+    ]
+
+
+async def test_set_price_overlapping_two_rules_trims_both(
+    client: AsyncClient, admin_headers: dict[str, str]
+) -> None:
+    owner = await _create_owner(client, admin_headers)
+    apartment = await _create_apartment(client, admin_headers, owner["id"])
+    await _set_range(client, admin_headers, apartment["id"], 10, 20, "100.00")
+    await _set_range(client, admin_headers, apartment["id"], 21, 30, "120.00")
+
+    response = await _set_range(client, admin_headers, apartment["id"], 18, 23, "200.00")
+
+    assert [_span(r) for r in response.json()] == [
+        (_day(10), _day(17), "100.00"),
+        (_day(18), _day(23), "200.00"),
+        (_day(24), _day(30), "120.00"),
+    ]
+
+
+async def test_same_price_next_to_an_existing_rule_merges_into_one(
+    client: AsyncClient, admin_headers: dict[str, str]
+) -> None:
+    owner = await _create_owner(client, admin_headers)
+    apartment = await _create_apartment(client, admin_headers, owner["id"])
+    await _set_range(client, admin_headers, apartment["id"], 10, 20, "100.00")
+
+    response = await _set_range(client, admin_headers, apartment["id"], 21, 25, "100.00")
+
+    assert [_span(r) for r in response.json()] == [(_day(10), _day(25), "100.00")]
+
+
+async def test_painting_the_same_price_back_heals_a_split(
+    client: AsyncClient, admin_headers: dict[str, str]
+) -> None:
+    owner = await _create_owner(client, admin_headers)
+    apartment = await _create_apartment(client, admin_headers, owner["id"])
+    await _set_range(client, admin_headers, apartment["id"], 10, 30, "100.00")
+    await _set_range(client, admin_headers, apartment["id"], 15, 16, "150.00")
+
+    response = await _set_range(client, admin_headers, apartment["id"], 15, 16, "100.00")
+
+    assert [_span(r) for r in response.json()] == [(_day(10), _day(30), "100.00")]
+
+
+async def test_clear_range_removes_prices_and_keeps_the_rest(
+    client: AsyncClient, admin_headers: dict[str, str]
+) -> None:
+    owner = await _create_owner(client, admin_headers)
+    apartment = await _create_apartment(client, admin_headers, owner["id"])
+    await _set_range(client, admin_headers, apartment["id"], 10, 30, "100.00")
+
+    response = await client.delete(
+        f"/api/v1/apartments/{apartment['id']}/rate-rules/range",
+        params={"start_date": _day(15), "end_date": _day(20)},
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 200
+    assert [_span(r) for r in response.json()] == [
+        (_day(10), _day(14), "100.00"),
+        (_day(21), _day(30), "100.00"),
+    ]
+
+
+async def test_set_price_for_range_validates_input(
+    client: AsyncClient, admin_headers: dict[str, str]
+) -> None:
+    owner = await _create_owner(client, admin_headers)
+    apartment = await _create_apartment(client, admin_headers, owner["id"])
+
+    backwards = await _set_range(client, admin_headers, apartment["id"], 20, 10, "100.00")
+    free = await _set_range(client, admin_headers, apartment["id"], 10, 20, "0")
+
+    assert backwards.status_code == 422
+    assert free.status_code == 422

@@ -12,6 +12,7 @@ from app.repositories.rate_rule import RateRuleRepository
 from app.schemas.rate_rule import RateRuleCreate, RateRuleUpdate
 
 _OVERLAP_CONSTRAINT_NAME = "ex_rate_rules_no_overlap"
+_MAX_RANGE_DAYS = 800  # a bit over two years of nights
 
 
 class RateRuleNotFoundError(NotFoundError):
@@ -183,3 +184,126 @@ class RateRuleService:
                 "Cannot delete a rate rule that covers a confirmed booking's stay"
             )
         await self.repository.delete(rate_rule)
+
+    # --- Per-night pricing from the owner's calendar -----------------------
+    #
+    # Storage stays "ranges of identical price" (price_stay and the public
+    # calendar read it as-is), but owners edit night by night: they pick any
+    # range — one night, a bridge, a whole season — and say what it costs.
+    # These methods carve whatever was there before out of the way and merge
+    # neighbours with identical terms back together, so the table never fills
+    # up with one-night fragments.
+
+    @staticmethod
+    def _validate_range(start_date: date, end_date: date) -> None:
+        if end_date < start_date:
+            raise InvalidRateRuleDatesError("end_date must be on or after start_date")
+        if (end_date - start_date).days + 1 > _MAX_RANGE_DAYS:
+            raise InvalidRateRuleDatesError(f"Range cannot exceed {_MAX_RANGE_DAYS} days")
+
+    async def set_price_for_range(
+        self,
+        apartment_id: uuid.UUID,
+        start_date: date,
+        end_date: date,
+        price_per_night: Decimal,
+        min_stay: int,
+    ) -> list[RateRule]:
+        """Every night in [start_date, end_date] (both inclusive) ends up
+        priced at price_per_night with the given min_stay, overriding any
+        rule that covered it before. Bookings keep the total they were
+        created with, so repricing nights that are already booked is safe."""
+        self._validate_range(start_date, end_date)
+        await self._rewrite_range(
+            apartment_id, start_date, end_date, replacement=(price_per_night, min_stay)
+        )
+        return await self.list_rate_rules_by_apartment(apartment_id)
+
+    async def clear_range(
+        self, apartment_id: uuid.UUID, start_date: date, end_date: date
+    ) -> list[RateRule]:
+        """Removes the price from every night in [start_date, end_date]
+        (those nights become unbookable until priced again). Refused while an
+        approved or confirmed stay sits on any of them — same protection as
+        delete_rate_rule."""
+        self._validate_range(start_date, end_date)
+        if await self.booking_repository.has_blocking_overlap(apartment_id, start_date, end_date):
+            raise RateRuleInUseError(
+                "Cannot remove prices from nights that have an approved or confirmed booking"
+            )
+        await self._rewrite_range(apartment_id, start_date, end_date, replacement=None)
+        return await self.list_rate_rules_by_apartment(apartment_id)
+
+    async def _rewrite_range(
+        self,
+        apartment_id: uuid.UUID,
+        start_date: date,
+        end_date: date,
+        *,
+        replacement: tuple[Decimal, int] | None,
+    ) -> None:
+        one_day = timedelta(days=1)
+        repo = self.repository
+        try:
+            for rule in list(await repo.list_covering_range(apartment_id, start_date, end_date)):
+                if rule.start_date >= start_date and rule.end_date <= end_date:
+                    await repo.remove(rule)  # swallowed whole
+                elif rule.start_date < start_date and rule.end_date > end_date:
+                    # The new range sits inside this rule: keep both sides.
+                    tail = RateRule(
+                        apartment_id=apartment_id,
+                        start_date=end_date + one_day,
+                        end_date=rule.end_date,
+                        price_per_night=rule.price_per_night,
+                        min_stay=rule.min_stay,
+                    )
+                    rule.end_date = start_date - one_day
+                    await repo.flush()  # shrink first: no overlap while inserting the tail
+                    await repo.add(tail)
+                elif rule.start_date < start_date:
+                    rule.end_date = start_date - one_day
+                else:
+                    rule.start_date = end_date + one_day
+            await repo.flush()
+
+            if replacement is not None:
+                price, min_stay = replacement
+                await repo.add(
+                    RateRule(
+                        apartment_id=apartment_id,
+                        start_date=start_date,
+                        end_date=end_date,
+                        price_per_night=price,
+                        min_stay=min_stay,
+                    )
+                )
+
+            await self._merge_adjacent(apartment_id, start_date - one_day, end_date + one_day)
+            await repo.commit()
+        except IntegrityError as exc:
+            await repo.rollback()
+            raise _conflict_error_for(exc, default_message="Could not update prices") from exc
+        except DataError as exc:
+            await repo.rollback()
+            raise ValidationError("One or more fields are out of range") from exc
+
+    async def _merge_adjacent(
+        self, apartment_id: uuid.UUID, from_date: date, to_date: date
+    ) -> None:
+        """Joins touching rules with identical price and min_stay, so painting
+        the same price over a neighbour extends it instead of fragmenting."""
+        repo = self.repository
+        previous: RateRule | None = None
+        for rule in list(await repo.list_covering_range(apartment_id, from_date, to_date)):
+            if (
+                previous is not None
+                and previous.end_date + timedelta(days=1) == rule.start_date
+                and previous.price_per_night == rule.price_per_night
+                and previous.min_stay == rule.min_stay
+            ):
+                merged_end = rule.end_date
+                await repo.remove(rule)  # first, or the extended rule would overlap it
+                previous.end_date = merged_end
+                await repo.flush()
+            else:
+                previous = rule

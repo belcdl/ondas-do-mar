@@ -1,20 +1,14 @@
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import RateRulesPage from '../pages/panel/apartments/[id]/rate-rules.vue'
+import { flushPromises } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import PriceCalendar from '../components/PriceCalendar.vue'
 
 const { mockApi, mockToastAdd } = vi.hoisted(() => ({
   mockApi: vi.fn(),
   mockToastAdd: vi.fn(),
 }))
 
-// The page calls useApi() for every backend call and useToast() to surface
-// success/error feedback — mock both at that boundary, same approach as
-// useAuth.test.ts/useOwner.test.ts mocking useApi. useRoute is mocked too:
-// mounting the page component in isolation (rather than through Nuxt's
-// actual page router) doesn't resolve the [id] dynamic segment from a
-// plain route path, so the apartment id is supplied directly instead.
 mockNuxtImport('useApi', () => () => mockApi)
-mockNuxtImport('useRoute', () => () => ({ params: { id: 'apt-1' } }))
 mockNuxtImport('useToast', () => () => ({
   add: mockToastAdd,
   toasts: { value: [] },
@@ -23,88 +17,91 @@ mockNuxtImport('useToast', () => () => ({
   clear: vi.fn(),
 }))
 
-const APARTMENT = { id: 'apt-1', name: 'Casa Azul' }
-
-const RATE_RULE = {
+const RULE = {
   id: 'rr-1',
   apartment_id: 'apt-1',
   start_date: '2026-08-01',
-  end_date: '2026-08-10',
+  end_date: '2026-08-31',
   price_per_night: '120.00',
   min_stay: 2,
-  created_at: '2026-01-01T00:00:00Z',
-  updated_at: '2026-01-01T00:00:00Z',
 }
 
-describe('panel/apartments/[id]/rate-rules page', () => {
+async function mountCalendar(rules = [RULE]) {
+  mockApi.mockResolvedValueOnce(rules) // GET rate-rules
+  mockApi.mockResolvedValueOnce([]) // GET blocked-dates
+  mockApi.mockResolvedValueOnce([]) // GET bookings
+  const component = await mountSuspended(PriceCalendar, { props: { apartmentId: 'apt-1' } })
+  await flushPromises()
+  return component
+}
+
+describe('PriceCalendar component', () => {
   beforeEach(() => {
     mockApi.mockReset()
     mockToastAdd.mockReset()
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 6, 20, 12, 0, 0)) // 2026-07-20
   })
 
-  it('loads the apartment and lists its rate rules', async () => {
-    mockApi.mockResolvedValueOnce(APARTMENT) // GET /apartments/:id
-    mockApi.mockResolvedValueOnce([RATE_RULE]) // GET /apartments/:id/rate-rules
-
-    const component = await mountSuspended(RateRulesPage)
-
-    expect(mockApi).toHaveBeenNthCalledWith(1, '/apartments/apt-1')
-    expect(mockApi).toHaveBeenNthCalledWith(2, '/apartments/apt-1/rate-rules')
-    expect(component.text()).toContain('Casa Azul')
-    expect(component.text()).toContain('2026-08-01')
-    expect(component.text()).toContain('2026-08-10')
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
-  it('creates a rate rule and shows a success toast', async () => {
-    mockApi.mockResolvedValueOnce(APARTMENT)
-    mockApi.mockResolvedValueOnce([]) // no rate rules yet
-    mockApi.mockResolvedValueOnce(RATE_RULE) // POST create response
-    mockApi.mockResolvedValueOnce([RATE_RULE]) // reload after create
+  it('loads rates, blocked dates and bookings of the apartment', async () => {
+    await mountCalendar()
 
-    const component = await mountSuspended(RateRulesPage)
+    expect(mockApi).toHaveBeenCalledWith('/apartments/apt-1/rate-rules')
+    expect(mockApi).toHaveBeenCalledWith('/apartments/apt-1/blocked-dates')
+    expect(mockApi).toHaveBeenCalledWith('/bookings', { query: { apartment_id: 'apt-1' } })
+  })
 
-    component.setupState.form.start_date = '2026-08-01'
-    component.setupState.form.end_date = '2026-08-10'
-    component.setupState.form.price_per_night = 120
-    component.setupState.form.min_stay = 2
+  it('first tap selects one night, second tap stretches it into a period, past days are ignored', async () => {
+    const component = await mountCalendar()
 
-    await component.setupState.onSubmitForm()
+    component.setupState.onDayClick('2026-07-01') // past
+    expect(component.setupState.range.value).toBeNull()
 
-    expect(mockApi).toHaveBeenNthCalledWith(3, '/apartments/apt-1/rate-rules', {
-      method: 'POST',
-      body: {
-        start_date: '2026-08-01',
-        end_date: '2026-08-10',
-        price_per_night: 120,
-        min_stay: 2,
-      },
+    component.setupState.onDayClick('2026-08-10')
+    expect(component.setupState.range.value).toEqual({ start: '2026-08-10', end: '2026-08-10' })
+    expect(component.setupState.picking.value).toBe(true)
+    // Starting a selection on a priced night pre-fills the editor with its terms.
+    expect(component.setupState.price.value).toBe(120)
+    expect(component.setupState.minStay.value).toBe(2)
+
+    component.setupState.onDayClick('2026-08-05') // earlier day: still a valid, ordered range
+    expect(component.setupState.range.value).toEqual({ start: '2026-08-05', end: '2026-08-10' })
+    expect(component.setupState.picking.value).toBe(false)
+  })
+
+  it('saves the price for the selected nights and redraws from the response', async () => {
+    const component = await mountCalendar([])
+    const saved = { ...RULE, start_date: '2026-08-10', end_date: '2026-08-12', price_per_night: '150.00' }
+    mockApi.mockResolvedValueOnce([saved]) // PUT .../rate-rules/range
+
+    component.setupState.onDayClick('2026-08-10')
+    component.setupState.onDayClick('2026-08-12')
+    component.setupState.price.value = 150
+    component.setupState.minStay.value = 1
+    await component.setupState.applyPrice()
+
+    expect(mockApi).toHaveBeenLastCalledWith('/apartments/apt-1/rate-rules/range', {
+      method: 'PUT',
+      body: { start_date: '2026-08-10', end_date: '2026-08-12', price_per_night: 150, min_stay: 1 },
     })
-    expect(mockToastAdd).toHaveBeenCalledWith(
-      expect.objectContaining({ color: 'success' }),
-    )
+    expect(component.setupState.rules.value).toEqual([saved])
+    expect(component.setupState.range.value).toBeNull()
+    expect(mockToastAdd).toHaveBeenCalledWith(expect.objectContaining({ color: 'success' }))
   })
 
-  it('shows an error toast with the backend detail on an overlapping date conflict', async () => {
-    mockApi.mockResolvedValueOnce(APARTMENT)
-    mockApi.mockResolvedValueOnce([RATE_RULE])
-    mockApi.mockRejectedValueOnce({
-      data: { detail: 'This date range overlaps an existing rate rule for this apartment' },
-    })
+  it('shows the backend message when removing a price is refused', async () => {
+    const component = await mountCalendar()
+    mockApi.mockRejectedValueOnce({ data: { detail: 'Cannot remove prices from booked nights' } })
 
-    const component = await mountSuspended(RateRulesPage)
-
-    component.setupState.form.start_date = '2026-08-05'
-    component.setupState.form.end_date = '2026-08-15'
-    component.setupState.form.price_per_night = 90
-    component.setupState.form.min_stay = 1
-
-    await component.setupState.onSubmitForm()
+    component.setupState.onDayClick('2026-08-10')
+    await component.setupState.clearPrice()
 
     expect(mockToastAdd).toHaveBeenCalledWith(
-      expect.objectContaining({
-        color: 'error',
-        description: 'This date range overlaps an existing rate rule for this apartment',
-      }),
+      expect.objectContaining({ color: 'error', description: 'Cannot remove prices from booked nights' }),
     )
   })
 })

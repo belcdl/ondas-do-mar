@@ -1,16 +1,10 @@
 <script setup lang="ts">
-const { t } = useI18n()
+// The apartments list is the panel's home (the old placeholder promised
+// features that now live behind each apartment card).
+const localePath = useLocalePath()
+await navigateTo(localePath('/panel/apartments'), { replace: true })
 </script>
 
 <template>
-  <UCard>
-    <div class="flex flex-col items-start gap-4">
-      <p class="text-neutral-600">{{ t('panel.placeholder') }}</p>
-      <UButton
-        to="/panel/apartments"
-        icon="i-lucide-building-2"
-        :label="t('panel.apartmentsLink')"
-      />
-    </div>
-  </UCard>
+  <div />
 </template>

@@ -65,3 +65,24 @@ class RateRuleRepository:
     async def delete(self, rate_rule: RateRule) -> None:
         await self.db.delete(rate_rule)
         await self.db.commit()
+
+    # Primitives for multi-step rewrites (RateRuleService.set_price_for_range):
+    # they stage changes without committing, so the whole rewrite lands in one
+    # transaction — a half-applied carve-up would leave the calendar with a gap.
+
+    async def add(self, rate_rule: RateRule) -> None:
+        self.db.add(rate_rule)
+        await self.db.flush()
+
+    async def remove(self, rate_rule: RateRule) -> None:
+        await self.db.delete(rate_rule)
+        await self.db.flush()
+
+    async def flush(self) -> None:
+        await self.db.flush()
+
+    async def commit(self) -> None:
+        await self.db.commit()
+
+    async def rollback(self) -> None:
+        await self.db.rollback()

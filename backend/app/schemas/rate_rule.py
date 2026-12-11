@@ -30,3 +30,12 @@ class RateRuleRead(RateRuleBase):
     apartment_id: uuid.UUID
     created_at: datetime
     updated_at: datetime
+
+
+class RateRangeSet(BaseModel):
+    """Owner's "price these nights" action. Both dates are priced nights."""
+
+    start_date: date
+    end_date: date
+    price_per_night: Decimal = Field(gt=0, max_digits=10, decimal_places=2)
+    min_stay: int = Field(default=1, gt=0, le=365)

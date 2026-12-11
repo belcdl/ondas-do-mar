@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Depends, status
+from datetime import date
+
+from fastapi import APIRouter, Depends, Query, status
 
 from app.api.deps import (
     get_authorized_apartment,
@@ -7,7 +9,13 @@ from app.api.deps import (
 )
 from app.models.apartment import Apartment
 from app.models.rate_rule import RateRule
-from app.schemas.rate_rule import RateRuleBase, RateRuleCreate, RateRuleRead, RateRuleUpdate
+from app.schemas.rate_rule import (
+    RateRangeSet,
+    RateRuleBase,
+    RateRuleCreate,
+    RateRuleRead,
+    RateRuleUpdate,
+)
 from app.services.rate_rule import RateRuleService
 
 router = APIRouter(tags=["rate-rules"])
@@ -41,6 +49,33 @@ async def list_rate_rules(
 ) -> list[RateRule]:
     """List rate rules for an apartment. Same ownership rule as create."""
     return await service.list_rate_rules_by_apartment(apartment.id)
+
+
+@router.put("/apartments/{apartment_id}/rate-rules/range", response_model=list[RateRuleRead])
+async def set_price_for_range(
+    data: RateRangeSet,
+    apartment: Apartment = Depends(get_authorized_apartment),
+    service: RateRuleService = Depends(get_rate_rule_service),
+) -> list[RateRule]:
+    """Price every night in [start_date, end_date] (inclusive), overriding
+    whatever covered them. Existing rules are trimmed/split around the range
+    and equal neighbours merged. Returns the apartment's full, updated list
+    of rules so the calendar can redraw from one response."""
+    return await service.set_price_for_range(
+        apartment.id, data.start_date, data.end_date, data.price_per_night, data.min_stay
+    )
+
+
+@router.delete("/apartments/{apartment_id}/rate-rules/range", response_model=list[RateRuleRead])
+async def clear_price_for_range(
+    start_date: date = Query(...),
+    end_date: date = Query(...),
+    apartment: Apartment = Depends(get_authorized_apartment),
+    service: RateRuleService = Depends(get_rate_rule_service),
+) -> list[RateRule]:
+    """Remove prices from [start_date, end_date] (inclusive). 409 if an
+    approved or confirmed booking sits on any of those nights."""
+    return await service.clear_range(apartment.id, start_date, end_date)
 
 
 @router.patch("/rate-rules/{rate_rule_id}", response_model=RateRuleRead)

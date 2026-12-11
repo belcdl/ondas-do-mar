@@ -93,6 +93,12 @@
       "deactivateSuccess": "Apartment deactivated",
       "deactivateError": "Could not deactivate the apartment",
       "loadError": "Could not load apartments"
+    },
+    "card": {
+      "guests": "{count} guest | {count} guests",
+      "bedrooms": "{count} bedroom | {count} bedrooms",
+      "noPrices": "No upcoming prices: nobody can book. Set them now.",
+      "more": "More actions"
     }
   },
   "panelRateRules": {
@@ -461,5 +467,61 @@
     "missingToken": "The invitation link is missing. Ask the administrator for one.",
     "invalid": "This invitation is invalid, already used or expired. Ask for a new one.",
     "weak": "The password doesn't meet the requirements."
+  },
+  "priceCalendar": {
+    "hintIdle": "Tap a night to set its price. Tap another to pick a period.",
+    "hintPicking": "Tap the last day of the period, or save now for a single night.",
+    "toast": {
+      "loadError": "Could not load the calendar",
+      "saved": "Price saved",
+      "saveError": "Could not save the price",
+      "cleared": "Price removed",
+      "clearError": "Could not remove the price"
+    },
+    "legend": {
+      "price": "Price (darker, dearer)",
+      "priceHint": "Nights with the same price share a colour",
+      "booked": "Booked",
+      "held": "Awaiting payment",
+      "blocked": "Blocked",
+      "empty": "No price",
+      "request": "Pending request"
+    },
+    "day": {
+      "booked": "{date}: booked by {name}",
+      "held": "{date}: awaiting payment from {name}",
+      "blocked": "{date}: blocked",
+      "priced": "{date}: {price} per night",
+      "empty": "{date}: no price"
+    },
+    "editor": {
+      "title": "Price per night",
+      "empty": "Pick one or more nights on the calendar to set their price.",
+      "nights": "{count} night | {count} nights",
+      "price": "Price per night (€)",
+      "suggestions": "Already used:",
+      "minStay": "Minimum stay (nights)",
+      "bookedNote": "Includes {count} booked night: the booking keeps the price it was made at. | Includes {count} booked nights: those bookings keep the price they were made at.",
+      "apply": "Save price",
+      "clear": "Remove price",
+      "cancel": "Cancel selection"
+    },
+    "rates": {
+      "title": "Your rates",
+      "empty": "No prices yet. Pick nights on the calendar to get started.",
+      "minStay": "minimum {count} night | minimum {count} nights"
+    }
+  },
+  "panelPrices": {
+    "title": "Precios de {name}",
+    "subtitle": "Set each night's price right on the calendar. Your bookings and blocked days show up too.",
+    "back": "Back to my apartments"
+  },
+  "apartmentTabs": {
+    "label": "Apartment sections",
+    "calendar": "Calendar",
+    "rate-rules": "Prices",
+    "photos": "Photos",
+    "ical": "iCal"
   }
 }

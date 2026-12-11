@@ -36,7 +36,8 @@ class Settings(BaseSettings):
     smtp_port: int = 587
     smtp_username: str | None = None
     smtp_password: str | None = None
-    smtp_from_email: str = "no-reply@ondasdomar.com"
+    # Real inbox: it is also the Reply-To, so guests' replies land here.
+    smtp_from_email: str = "ondasdomar.web@gmail.com"
     smtp_from_name: str = "Ondas do Mar"
     smtp_use_tls: bool = True
 

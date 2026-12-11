@@ -93,6 +93,12 @@
       "deactivateSuccess": "Apartamento desactivado",
       "deactivateError": "No se pudo desactivar el apartamento",
       "loadError": "No se pudieron cargar los apartamentos"
+    },
+    "card": {
+      "guests": "{count} huésped | {count} huéspedes",
+      "bedrooms": "{count} dormitorio | {count} dormitorios",
+      "noPrices": "Sin precios a futuro: nadie puede reservar. Ponlos ahora.",
+      "more": "Más acciones"
     }
   },
   "panelRateRules": {
@@ -461,5 +467,61 @@
     "missingToken": "Falta el enlace de invitación. Pídele uno al administrador.",
     "invalid": "Esta invitación no es válida, ya se usó o ha caducado. Pide una nueva.",
     "weak": "La contraseña no cumple los requisitos."
+  },
+  "priceCalendar": {
+    "hintIdle": "Toca una noche para ponerle precio. Toca otra para elegir un periodo.",
+    "hintPicking": "Toca el último día del periodo, o guarda ya si es una sola noche.",
+    "toast": {
+      "loadError": "No se pudo cargar el calendario",
+      "saved": "Precio guardado",
+      "saveError": "No se pudo guardar el precio",
+      "cleared": "Precio eliminado",
+      "clearError": "No se pudo quitar el precio"
+    },
+    "legend": {
+      "price": "Precio (más oscuro, más caro)",
+      "priceHint": "Las noches con el mismo precio comparten color",
+      "booked": "Reservada",
+      "held": "Pendiente de pago",
+      "blocked": "Bloqueada",
+      "empty": "Sin precio",
+      "request": "Solicitud pendiente"
+    },
+    "day": {
+      "booked": "{date}: reservada por {name}",
+      "held": "{date}: pendiente de pago de {name}",
+      "blocked": "{date}: bloqueada",
+      "priced": "{date}: {price} por noche",
+      "empty": "{date}: sin precio"
+    },
+    "editor": {
+      "title": "Precio por noche",
+      "empty": "Elige una o varias noches en el calendario para ponerles precio.",
+      "nights": "{count} noche | {count} noches",
+      "price": "Precio por noche (€)",
+      "suggestions": "Ya usados:",
+      "minStay": "Estancia mínima (noches)",
+      "bookedNote": "Incluye {count} noche con reserva: la reserva mantiene el precio con el que se hizo. | Incluye {count} noches con reserva: esas reservas mantienen el precio con el que se hicieron.",
+      "apply": "Guardar precio",
+      "clear": "Quitar precio",
+      "cancel": "Cancelar selección"
+    },
+    "rates": {
+      "title": "Tus tarifas",
+      "empty": "Todavía no hay precios. Elige noches en el calendario para empezar.",
+      "minStay": "mínimo {count} noche | mínimo {count} noches"
+    }
+  },
+  "panelPrices": {
+    "title": "Precios de {name}",
+    "subtitle": "Pon el precio de cada noche directamente en el calendario. Verás también tus reservas y días bloqueados.",
+    "back": "Volver a mis apartamentos"
+  },
+  "apartmentTabs": {
+    "label": "Secciones del apartamento",
+    "calendar": "Calendario",
+    "rate-rules": "Precios",
+    "photos": "Fotos",
+    "ical": "iCal"
   }
 }

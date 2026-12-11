@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { TableColumn } from '@nuxt/ui'
+import { toIsoDate } from '~/utils/format'
 
 definePageMeta({ middleware: 'auth' })
 
@@ -75,22 +75,47 @@ async function loadApartments() {
   }
 }
 
-if (owner) {
-  await loadApartments()
+// What a card shows beyond the apartment itself: its first photo, and whether
+// it has any price still ahead (without one, guests can't book it). One small
+// request each; a failure just leaves that card without the extra.
+interface CardExtras {
+  photo: string | null
+  hasUpcomingPrices: boolean
+}
+const extras = ref<Record<string, CardExtras>>({})
+
+async function loadExtras() {
+  const todayIso = toIsoDate(new Date())
+  const entries = await Promise.all(
+    apartments.value.map(async (apartment): Promise<[string, CardExtras]> => {
+      const [photos, rules] = await Promise.all([
+        api<{ url: string }[]>(`/apartments/${apartment.id}/photos`).catch(() => []),
+        api<{ end_date: string }[]>(`/apartments/${apartment.id}/rate-rules`).catch(() => null),
+      ])
+      return [
+        apartment.id,
+        {
+          photo: photos?.[0]?.url ?? null,
+          // Unknown (request failed) counts as fine: don't warn on a guess.
+          hasUpcomingPrices: rules === null || (rules ?? []).some((rule) => rule.end_date >= todayIso),
+        },
+      ]
+    }),
+  )
+  extras.value = Object.fromEntries(entries)
 }
 
-watch(showInactive, () => {
-  if (owner) loadApartments()
-})
+if (owner) {
+  await loadApartments()
+  await loadExtras()
+}
 
-const columns: TableColumn<Apartment>[] = [
-  { accessorKey: 'name', header: t('panelApartments.table.name') },
-  { accessorKey: 'city', header: t('panelApartments.table.city') },
-  { accessorKey: 'bedrooms', header: t('panelApartments.table.bedrooms') },
-  { accessorKey: 'max_guests', header: t('panelApartments.table.maxGuests') },
-  { accessorKey: 'is_active', header: t('panelApartments.table.status') },
-  { id: 'actions', header: t('panelApartments.table.actions') },
-]
+watch(showInactive, async () => {
+  if (owner) {
+    await loadApartments()
+    await loadExtras()
+  }
+})
 
 function emptyForm(): ApartmentFormState {
   return {
@@ -219,7 +244,7 @@ async function confirmDeactivate() {
 
 <template>
   <div>
-    <h2 class="text-xl font-semibold text-neutral-800">{{ t('panelApartments.title') }}</h2>
+    <h2 class="font-display text-2xl font-bold text-brand-900">{{ t('panelApartments.title') }}</h2>
 
     <p v-if="!owner" class="mt-4 text-neutral-500">{{ t('panelApartments.noLinkedOwner') }}</p>
 
@@ -229,68 +254,103 @@ async function confirmDeactivate() {
         <UButton :label="t('panelApartments.newApartment')" @click="openCreateForm" />
       </div>
 
-      <UTable
-        :data="apartments"
-        :columns="columns"
-        :loading="isLoadingApartments"
-        :empty="t('panelApartments.empty')"
-      >
-        <template #bedrooms-cell="{ row }">
-          {{ row.original.bedrooms ?? '—' }}
-        </template>
-        <template #is_active-cell="{ row }">
-          <UBadge
-            :color="row.original.is_active ? 'success' : 'neutral'"
-            :label="
-              row.original.is_active
-                ? t('panelApartments.status.active')
-                : t('panelApartments.status.inactive')
-            "
-          />
-        </template>
-        <template #actions-cell="{ row }">
-          <div class="flex gap-2">
-            <UButton
-              size="sm"
-              variant="ghost"
-              :label="t('panelApartments.actions.edit')"
-              @click="openEditForm(row.original)"
+      <p v-if="!apartments.length && !isLoadingApartments" class="py-12 text-center text-neutral-500">
+        {{ t('panelApartments.empty') }}
+      </p>
+
+      <ul v-else class="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
+        <li
+          v-for="apartment in apartments"
+          :key="apartment.id"
+          class="flex flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm"
+          :class="{ 'opacity-70': !apartment.is_active }"
+        >
+          <div class="relative aspect-[16/10] bg-brand-50">
+            <img
+              v-if="extras[apartment.id]?.photo"
+              :src="extras[apartment.id]!.photo!"
+              alt=""
+              class="size-full object-cover"
             />
-            <UButton
-              size="sm"
-              variant="ghost"
-              :label="t('panelApartments.actions.rateRules')"
-              :to="localePath(`/panel/apartments/${row.original.id}/rate-rules`)"
-            />
-            <UButton
-              size="sm"
-              variant="ghost"
-              :label="t('panelApartments.actions.calendar')"
-              :to="localePath(`/panel/apartments/${row.original.id}/calendar`)"
-            />
-            <UButton
-              size="sm"
-              variant="ghost"
-              :label="t('panelApartments.actions.photos')"
-              :to="localePath(`/panel/apartments/${row.original.id}/photos`)"
-            />
-            <UButton
-              size="sm"
-              variant="ghost"
-              :label="t('panelApartments.actions.ical')"
-              :to="localePath(`/panel/apartments/${row.original.id}/ical`)"
-            />
-            <UButton
-              v-if="row.original.is_active"
-              size="sm"
-              variant="ghost"
-              color="error"
-              :label="t('panelApartments.actions.deactivate')"
-              @click="askDeactivate(row.original)"
+            <div v-else class="flex size-full items-center justify-center text-brand-300">
+              <UIcon name="i-lucide-image" class="size-10" />
+            </div>
+            <UBadge
+              class="absolute left-3 top-3 rounded-full"
+              :color="apartment.is_active ? 'success' : 'neutral'"
+              variant="solid"
+              :label="
+                apartment.is_active
+                  ? t('panelApartments.status.active')
+                  : t('panelApartments.status.inactive')
+              "
             />
           </div>
-        </template>
-      </UTable>
+
+          <div class="flex flex-1 flex-col gap-3 p-5">
+            <div>
+              <h3 class="font-display text-xl font-semibold leading-tight text-brand-900">
+                {{ apartment.name }}
+              </h3>
+              <p class="text-sm text-neutral-500">
+                {{ apartment.city }} ·
+                {{ t('panelApartments.card.guests', apartment.max_guests) }}
+                <template v-if="apartment.bedrooms !== null">
+                  · {{ t('panelApartments.card.bedrooms', apartment.bedrooms) }}
+                </template>
+              </p>
+            </div>
+
+            <NuxtLink
+              v-if="apartment.is_active && extras[apartment.id] && !extras[apartment.id]!.hasUpcomingPrices"
+              :to="localePath(`/panel/apartments/${apartment.id}/rate-rules`)"
+              class="flex items-center gap-2 rounded-2xl bg-sun-50 px-3 py-2 text-sm text-sun-900 hover:bg-sun-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sun-500"
+            >
+              <UIcon name="i-lucide-triangle-alert" class="size-4 shrink-0" />
+              {{ t('panelApartments.card.noPrices') }}
+            </NuxtLink>
+
+            <div class="mt-auto flex flex-wrap items-center gap-2 pt-2">
+              <UButton
+                size="sm"
+                class="rounded-full"
+                icon="i-lucide-euro"
+                :label="t('apartmentTabs.rate-rules')"
+                :to="localePath(`/panel/apartments/${apartment.id}/rate-rules`)"
+              />
+              <UButton
+                size="sm"
+                class="rounded-full"
+                variant="soft"
+                icon="i-lucide-calendar-days"
+                :label="t('apartmentTabs.calendar')"
+                :to="localePath(`/panel/apartments/${apartment.id}/calendar`)"
+              />
+              <UDropdownMenu
+                :items="[
+                  [
+                    { label: t('panelApartments.actions.photos'), icon: 'i-lucide-image', to: localePath(`/panel/apartments/${apartment.id}/photos`) },
+                    { label: t('panelApartments.actions.ical'), icon: 'i-lucide-refresh-cw', to: localePath(`/panel/apartments/${apartment.id}/ical`) },
+                    { label: t('panelApartments.actions.edit'), icon: 'i-lucide-pencil', onSelect: () => openEditForm(apartment) },
+                  ],
+                  apartment.is_active
+                    ? [{ label: t('panelApartments.actions.deactivate'), icon: 'i-lucide-power', color: 'error', onSelect: () => askDeactivate(apartment) }]
+                    : [],
+                ]"
+              >
+                <UButton
+                  size="sm"
+                  class="ml-auto rounded-full"
+                  variant="ghost"
+                  color="neutral"
+                  icon="i-lucide-ellipsis"
+                  :aria-label="t('panelApartments.card.more')"
+                />
+              </UDropdownMenu>
+            </div>
+          </div>
+        </li>
+      </ul>
 
       <UModal
         v-model:open="isFormOpen"

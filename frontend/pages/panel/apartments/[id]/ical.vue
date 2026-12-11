@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ApartmentTabs from '~/components/ApartmentTabs.vue'
 import type { TableColumn } from '@nuxt/ui'
 
 definePageMeta({ middleware: 'auth' })
@@ -192,9 +193,11 @@ async function confirmDelete() {
     <NuxtLink to="/panel/apartments" class="text-sm text-brand-600 hover:underline">
       {{ t('panelIcal.backLink') }}
     </NuxtLink>
-    <h2 class="mt-2 text-xl font-semibold text-neutral-800">
+    <h2 class="mt-2 font-display text-2xl font-bold text-brand-900">
       {{ t('panelIcal.title', { name: apartment.name }) }}
     </h2>
+
+    <ApartmentTabs class="mt-4" :apartment-id="apartmentId" current="ical" />
 
     <div class="mt-4 rounded-lg border border-neutral-200 p-4">
       <h3 class="text-lg font-medium text-neutral-800">

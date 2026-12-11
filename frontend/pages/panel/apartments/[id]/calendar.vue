@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ApartmentTabs from '~/components/ApartmentTabs.vue'
 definePageMeta({ middleware: 'auth' })
 
 interface Apartment {
@@ -468,9 +469,11 @@ async function deleteBlockedDate() {
     <NuxtLink to="/panel/apartments" class="text-sm text-brand-600 hover:underline">
       {{ t('panelCalendar.backLink') }}
     </NuxtLink>
-    <h2 class="mt-2 text-xl font-semibold text-neutral-800">
+    <h2 class="mt-2 font-display text-2xl font-bold text-brand-900">
       {{ t('panelCalendar.title', { name: apartment.name }) }}
     </h2>
+
+    <ApartmentTabs class="mt-4" :apartment-id="apartmentId" current="calendar" />
 
     <UTabs
       v-model="activeTab"

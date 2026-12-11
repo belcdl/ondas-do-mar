@@ -67,6 +67,13 @@ body {
   padding: 0.75rem 1rem 1rem;
 }
 
+/* Owner price calendar: taller cells, since each one carries the day number
+   plus a price (or a guest's name). */
+.price-calendar .vc-day {
+  min-height: 3.75rem;
+  padding: 2px;
+}
+
 /* Small reusable accent for the tagline-style script text (used next to the
    logo, e.g. "Boutique Apartments"), kept out of component styling so it
    stays an explicit opt-in rather than leaking into body copy. */
