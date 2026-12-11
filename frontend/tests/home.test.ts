@@ -42,6 +42,7 @@ const AVAILABILITY_RESULT = {
 describe('index (home) page', () => {
   beforeEach(() => {
     mockApi.mockReset()
+    clearNuxtState() // the hero search shares its dates with the booking page
   })
 
   it('shows a teaser of the public apartments with a descriptive alt and only one h1', async () => {

@@ -67,6 +67,12 @@ body {
   padding: 0.75rem 1rem 1rem;
 }
 
+/* Date-range popover (home search / availability): comfortable tap targets. */
+.date-range-calendar .vc-day {
+  min-height: 2.5rem;
+  padding: 2px;
+}
+
 /* Owner price calendar: taller cells, since each one carries the day number
    plus a price (or a guest's name). */
 .price-calendar .vc-day {

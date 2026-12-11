@@ -25,22 +25,32 @@ rangeEnd.setDate(rangeEnd.getDate() + PRICING_CALENDAR_RANGE_DAYS)
 // cell, so drop to one month there. Resolved on mount (the calendar only
 // renders client-side anyway), defaulting to two for SSR/first paint.
 const calendarColumns = ref(2)
+const isMounted = ref(false)
 onMounted(() => {
+  isMounted.value = true
   if (typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 640px)').matches) {
     calendarColumns.value = 1
   }
 })
 
+// Loaded on mount, not with a top-level `await`: an async setup turns this
+// component into a Suspense boundary, and the apartment page re-renders
+// around it whenever the photo lightbox opens — which broke Vue's DOM
+// patching (same cause as BookingCalendar.vue). The calendar is client-only
+// anyway, so nothing is lost.
 const days = ref<DayPricing[]>([])
 
-try {
-  days.value = await api<DayPricing[]>(`/apartments/${props.apartmentId}/pricing-calendar`, {
-    query: { from_date: toIsoDate(today), to_date: toIsoDate(rangeEnd) },
-  })
-} catch {
-  // Purely informational widget on a public page — if it can't load, just
-  // render an empty calendar instead of breaking the apartment page.
-}
+onMounted(async () => {
+  try {
+    const response = await api<DayPricing[]>(`/apartments/${props.apartmentId}/pricing-calendar`, {
+      query: { from_date: toIsoDate(today), to_date: toIsoDate(rangeEnd) },
+    })
+    days.value = Array.isArray(response) ? response : []
+  } catch {
+    // Purely informational widget on a public page — if it can't load, just
+    // render an empty calendar instead of breaking the apartment page.
+  }
+})
 
 const daysByDate = computed(() => {
   const map = new Map<string, DayPricing>()
@@ -74,8 +84,8 @@ function dayInfo(iso: string): { classes: Record<string, boolean>; priceLabel: s
       </span>
     </div>
 
-    <ClientOnly>
-      <VCalendar :columns="calendarColumns" :rows="1" expanded class="mt-4 rounded-2xl">
+    <div class="mt-4 min-h-72">
+      <VCalendar v-if="isMounted" :columns="calendarColumns" :rows="1" expanded class="rounded-2xl">
         <template #day-content="{ day }">
           <div
             class="flex h-full w-full flex-col items-center justify-center rounded"
@@ -88,6 +98,6 @@ function dayInfo(iso: string): { classes: Record<string, boolean>; priceLabel: s
           </div>
         </template>
       </VCalendar>
-    </ClientOnly>
+    </div>
   </div>
 </template>

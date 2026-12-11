@@ -328,7 +328,7 @@ const amenityList = computed(() =>
               <UButton
                 block
                 size="xl"
-                class="mt-6 rounded-full"
+                class="mt-6"
                 :label="t('publicApartment.reserveButton')"
                 :to="localePath(`/apartamentos/${apartment.id}/reservar`)"
               />
@@ -344,7 +344,6 @@ const amenityList = computed(() =>
           <UButton
             block
             size="xl"
-            class="rounded-full"
             :label="t('publicApartment.reserveButton')"
             :to="localePath(`/apartamentos/${apartment.id}/reservar`)"
           />

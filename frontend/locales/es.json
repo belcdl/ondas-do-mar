@@ -237,7 +237,7 @@
       "available": "Disponible"
     },
     "yes": "Sí",
-    "viewListing": "Ver ficha",
+    "viewListing": "Ver apartamento",
     "noResults": "No hay apartamentos disponibles para esas fechas.",
     "error": "No se pudo completar la búsqueda. Inténtalo de nuevo."
   },
@@ -302,7 +302,9 @@
     "summaryEmpty": "Elige tus fechas en el calendario para ver el precio.",
     "checkingPrice": "Calculando el precio…",
     "nightsCount": "{count} noche | {count} noches",
-    "submitNote": "No se te cobrará nada ahora. El anfitrión revisará tu solicitud y te responderá por correo; si la aprueba, tendrás 24 horas para pagar."
+    "submitNote": "No se te cobrará nada ahora. El anfitrión revisará tu solicitud y te responderá por correo; si la aprueba, tendrás 24 horas para pagar.",
+    "emailConfirm": "Repite tu correo electrónico",
+    "emailMismatch": "Los correos no coinciden."
   },
   "bookingCalendar": {
     "hintStart": "Elige tu día de llegada",
@@ -388,7 +390,7 @@
       "search": "Buscar disponibilidad",
       "noResults": "No hay apartamentos disponibles para esas fechas.",
       "error": "No se pudo completar la búsqueda. Inténtalo de nuevo.",
-      "viewListing": "Ver ficha",
+      "viewListing": "Ver apartamento",
       "imageAlt": "Ría de Pontevedra con veleros amarrados junto a Portonovo"
     },
     "nosotros": {
@@ -410,7 +412,7 @@
     },
     "teaser": {
       "title": "Nuestros apartamentos",
-      "viewListing": "Ver ficha",
+      "viewListing": "Ver apartamento",
       "viewAll": "Ver todos los apartamentos"
     },
     "footer": {
@@ -423,7 +425,7 @@
       "description": "Descubre todos nuestros apartamentos boutique frente al mar y elige el que mejor se adapte a tu estancia."
     },
     "title": "Apartamentos",
-    "viewListing": "Ver ficha",
+    "viewListing": "Ver apartamento",
     "maxGuestsLabel": "Huéspedes máx.",
     "empty": "No hay apartamentos disponibles en este momento.",
     "loadError": "No se pudieron cargar los apartamentos."
@@ -523,5 +525,13 @@
     "rate-rules": "Precios",
     "photos": "Fotos",
     "ical": "iCal"
+  },
+  "dateRange": {
+    "open": "Elegir fechas",
+    "checkIn": "Llegada",
+    "checkOut": "Salida",
+    "add": "Añadir fecha",
+    "hintStart": "Elige tu día de llegada",
+    "hintEnd": "Ahora elige tu día de salida"
   }
 }

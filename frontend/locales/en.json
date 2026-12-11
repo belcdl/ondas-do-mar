@@ -237,7 +237,7 @@
       "available": "Available"
     },
     "yes": "Yes",
-    "viewListing": "View listing",
+    "viewListing": "View apartment",
     "noResults": "No apartments available for those dates.",
     "error": "Search failed. Please try again."
   },
@@ -302,7 +302,9 @@
     "summaryEmpty": "Pick your dates on the calendar to see the price.",
     "checkingPrice": "Working out the price…",
     "nightsCount": "{count} night | {count} nights",
-    "submitNote": "You won't be charged now. The host will review your request and reply by email; if approved, you'll have 24 hours to pay."
+    "submitNote": "You won't be charged now. The host will review your request and reply by email; if approved, you'll have 24 hours to pay.",
+    "emailConfirm": "Repeat your email",
+    "emailMismatch": "The emails don't match."
   },
   "bookingCalendar": {
     "hintStart": "Choose your arrival day",
@@ -388,7 +390,7 @@
       "search": "Search availability",
       "noResults": "No apartments available for those dates.",
       "error": "Search failed. Please try again.",
-      "viewListing": "View listing",
+      "viewListing": "View apartment",
       "imageAlt": "Pontevedra estuary with moored sailboats next to Portonovo"
     },
     "nosotros": {
@@ -410,7 +412,7 @@
     },
     "teaser": {
       "title": "Our apartments",
-      "viewListing": "View listing",
+      "viewListing": "View apartment",
       "viewAll": "View all apartments"
     },
     "footer": {
@@ -423,7 +425,7 @@
       "description": "Discover all of our boutique seafront apartments and pick the one that best fits your stay."
     },
     "title": "Apartments",
-    "viewListing": "View listing",
+    "viewListing": "View apartment",
     "maxGuestsLabel": "Max guests",
     "empty": "There are no apartments available right now.",
     "loadError": "Could not load apartments."
@@ -523,5 +525,13 @@
     "rate-rules": "Prices",
     "photos": "Photos",
     "ical": "iCal"
+  },
+  "dateRange": {
+    "open": "Choose dates",
+    "checkIn": "Check-in",
+    "checkOut": "Check-out",
+    "add": "Add date",
+    "hintStart": "Choose your arrival day",
+    "hintEnd": "Now choose your departure day"
   }
 }

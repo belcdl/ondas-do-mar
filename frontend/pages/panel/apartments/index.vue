@@ -313,14 +313,12 @@ async function confirmDeactivate() {
             <div class="mt-auto flex flex-wrap items-center gap-2 pt-2">
               <UButton
                 size="sm"
-                class="rounded-full"
                 icon="i-lucide-euro"
                 :label="t('apartmentTabs.rate-rules')"
                 :to="localePath(`/panel/apartments/${apartment.id}/rate-rules`)"
               />
               <UButton
                 size="sm"
-                class="rounded-full"
                 variant="soft"
                 icon="i-lucide-calendar-days"
                 :label="t('apartmentTabs.calendar')"
@@ -340,7 +338,7 @@ async function confirmDeactivate() {
               >
                 <UButton
                   size="sm"
-                  class="ml-auto rounded-full"
+                  class="ml-auto"
                   variant="ghost"
                   color="neutral"
                   icon="i-lucide-ellipsis"

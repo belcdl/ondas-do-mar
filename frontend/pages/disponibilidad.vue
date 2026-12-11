@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui'
+import DateRangeField from '~/components/DateRangeField.vue'
 
 interface NightPrice {
   date: string
@@ -20,9 +21,7 @@ const api = useApi()
 const { t } = useI18n()
 const localePath = useLocalePath()
 
-const checkIn = ref('')
-const checkOut = ref('')
-const guests = ref(1)
+const { checkIn, checkOut, guests } = useStaySearch()
 const results = ref<AvailabilityResult[]>([])
 const hasSearched = ref(false)
 const errorMessage = ref('')
@@ -71,12 +70,7 @@ const columns: TableColumn<AvailabilityResult>[] = [
           class="grid grid-cols-1 gap-4 sm:grid-cols-4 sm:items-end"
           @submit.prevent="onSearch"
         >
-          <UFormField :label="t('availability.checkIn')" class="sm:col-span-1">
-            <UInput v-model="checkIn" type="date" required class="w-full" />
-          </UFormField>
-          <UFormField :label="t('availability.checkOut')" class="sm:col-span-1">
-            <UInput v-model="checkOut" type="date" required class="w-full" />
-          </UFormField>
+          <DateRangeField v-model:check-in="checkIn" v-model:check-out="checkOut" class="sm:col-span-2" />
           <UFormField :label="t('availability.guests')" class="sm:col-span-1">
             <UInputNumber v-model="guests" :min="1" class="w-full" />
           </UFormField>
@@ -84,6 +78,7 @@ const columns: TableColumn<AvailabilityResult>[] = [
             type="submit"
             block
             size="lg"
+            :disabled="!checkIn || !checkOut"
             :loading="isSearching"
             :label="t('availability.search')"
             class="sm:col-span-1"

@@ -14,9 +14,9 @@ const { t } = useI18n()
 
 <template>
   <header
-    class="sticky top-0 z-10 flex items-center justify-between gap-4 bg-white/90 px-6 py-3 backdrop-blur"
+    class="sticky top-0 z-50 flex items-center justify-between gap-4 border-b border-neutral-200 bg-white px-6 py-2 shadow-sm"
   >
-    <AppLogo :height="40" />
+    <AppLogo :height="60" />
 
     <nav class="hidden items-center gap-6 text-sm font-medium text-neutral-600 sm:flex">
       <NuxtLink :to="`${localePath('/')}#nosotros`" class="hover:text-primary-600">
@@ -36,7 +36,6 @@ const { t } = useI18n()
         :label="t('home.nav.reserve')"
         :to="`${localePath('/')}#reservar`"
         size="sm"
-        class="rounded-full"
       />
     </div>
   </header>

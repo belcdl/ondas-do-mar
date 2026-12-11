@@ -43,12 +43,20 @@ onMounted(() => {
 // (a price appearing, the details form opening) Vue could no longer patch the
 // DOM around it ("insertBefore" errors, calendar clicks that did nothing).
 // The calendar only renders client-side anyway, so nothing is lost.
+// Open on the month of an arrival date already chosen elsewhere (the home
+// search), not on today.
+const initialPage = computed(() => {
+  const base = checkIn.value ? new Date(`${checkIn.value}T00:00:00`) : today
+  return { month: base.getMonth() + 1, year: base.getFullYear() }
+})
+
 const days = ref<DayPricing[]>([])
 onMounted(async () => {
   try {
-    days.value = await api<DayPricing[]>(`/apartments/${props.apartmentId}/pricing-calendar`, {
+    const response = await api<DayPricing[]>(`/apartments/${props.apartmentId}/pricing-calendar`, {
       query: { from_date: todayIso, to_date: toIsoDate(rangeEnd) },
     })
+    days.value = Array.isArray(response) ? response : []
   } catch {
     // Without prices the calendar just offers nothing to pick; the page
     // still renders instead of breaking the booking flow.
@@ -170,6 +178,7 @@ const hint = computed(() => {
         :columns="calendarColumns"
         :rows="1"
         :min-date="today"
+        :initial-page="initialPage"
         expanded
         class="rounded-2xl"
       >

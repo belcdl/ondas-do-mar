@@ -67,7 +67,7 @@ const { data: booking } = await useAsyncData(`request-sent-${code}`, async () =>
 
         <p class="mt-6 text-sm text-neutral-600">{{ t('requestSent.noCharge') }}</p>
 
-        <UButton :to="localePath('/')" class="mt-8 rounded-full" size="lg" :label="t('requestSent.backHome')" />
+        <UButton :to="localePath('/')" class="mt-8" size="lg" :label="t('requestSent.backHome')" />
       </div>
     </div>
   </div>

@@ -436,7 +436,6 @@ function cellView(iso: string) {
                 type="button"
                 size="xs"
                 variant="soft"
-                class="rounded-full"
                 :label="formatPrice(suggestion)"
                 @click="price = suggestion"
               />
@@ -454,7 +453,6 @@ function cellView(iso: string) {
               type="submit"
               block
               size="lg"
-              class="rounded-full"
               :loading="isSaving"
               :disabled="!price || price <= 0"
               :label="t('priceCalendar.editor.apply')"
@@ -464,7 +462,6 @@ function cellView(iso: string) {
               block
               variant="ghost"
               color="neutral"
-              class="rounded-full"
               :disabled="isSaving || selectedNights === 0"
               :label="t('priceCalendar.editor.clear')"
               @click="clearPrice"

@@ -1,4 +1,5 @@
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
+import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import AvailabilityCalendar from '../components/AvailabilityCalendar.vue'
 
@@ -37,6 +38,7 @@ describe('AvailabilityCalendar component', () => {
     rangeEnd.setDate(rangeEnd.getDate() + 180)
 
     await mountSuspended(AvailabilityCalendar, { props: { apartmentId: 'apt-1' } })
+    await flushPromises() // prices load on mount
 
     expect(mockApi).toHaveBeenCalledWith('/apartments/apt-1/pricing-calendar', {
       query: { from_date: toIsoDate(today), to_date: toIsoDate(rangeEnd) },
@@ -49,6 +51,7 @@ describe('AvailabilityCalendar component', () => {
     const component = await mountSuspended(AvailabilityCalendar, {
       props: { apartmentId: 'apt-1' },
     })
+    await flushPromises() // prices load on mount
 
     const info = component.setupState.dayInfo('2026-08-05')
     expect(info.classes).toEqual({ 'bg-green-100 text-green-800': true })
@@ -61,6 +64,7 @@ describe('AvailabilityCalendar component', () => {
     const component = await mountSuspended(AvailabilityCalendar, {
       props: { apartmentId: 'apt-1' },
     })
+    await flushPromises() // prices load on mount
 
     expect(component.setupState.dayInfo('2026-08-05').priceLabel).toBe('120,50 €')
   })
@@ -71,6 +75,7 @@ describe('AvailabilityCalendar component', () => {
     const component = await mountSuspended(AvailabilityCalendar, {
       props: { apartmentId: 'apt-1' },
     })
+    await flushPromises() // prices load on mount
 
     const info = component.setupState.dayInfo('2026-08-06')
     expect(info.classes).toEqual({ 'bg-red-100 text-red-800': true })
@@ -82,6 +87,7 @@ describe('AvailabilityCalendar component', () => {
     const component = await mountSuspended(AvailabilityCalendar, {
       props: { apartmentId: 'apt-1' },
     })
+    await flushPromises() // prices load on mount
 
     const info = component.setupState.dayInfo('2026-08-07')
     expect(info.classes).toEqual({ 'bg-neutral-100 text-neutral-500': true })

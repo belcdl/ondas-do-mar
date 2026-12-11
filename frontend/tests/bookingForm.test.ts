@@ -26,7 +26,10 @@ mockNuxtImport('navigateTo', () => mockNavigateTo)
 const PUBLIC_APARTMENT = {
   id: 'apt-1',
   name: 'Casa Azul',
+  city: 'Porto',
+  country: 'Portugal',
   max_guests: 4,
+  photos: [],
 }
 
 const AVAILABILITY_RESULT = {
@@ -36,9 +39,17 @@ const AVAILABILITY_RESULT = {
   price_total: '300.00',
 }
 
+// Answers by URL, not by call order: the page and its calendar both fetch on
+// mount (and the page re-checks the price when dates carried over from the
+// search are present), so the order of those calls is not something these
+// tests should depend on. Responses queued with mockResolvedValueOnce after
+// mounting still take priority over this default.
 async function mountWithApartment() {
-  mockApi.mockResolvedValueOnce(PUBLIC_APARTMENT) // GET /apartments/apt-1/public
-  mockApi.mockResolvedValueOnce([]) // GET .../pricing-calendar (BookingCalendar)
+  mockApi.mockImplementation(async (url: string) => {
+    if (url.endsWith('/public')) return PUBLIC_APARTMENT
+    if (url.includes('pricing-calendar')) return []
+    return undefined
+  })
   return mountSuspended(BookingPage)
 }
 
@@ -47,8 +58,15 @@ describe('apartamentos/[id]/reservar page', () => {
     mockApi.mockReset()
     mockToastAdd.mockReset()
     mockNavigateTo.mockReset()
+    // Dates carried over from the search live in shared state: start empty.
+    const stay = useStaySearch()
+    stay.checkIn.value = ''
+    stay.checkOut.value = ''
+    stay.guests.value = 1
     // useAsyncData results are kept per key in the shared Nuxt app.
     clearNuxtData()
+    // Dates carried over from the search live in shared state; start each test clean.
+    clearNuxtState()
   })
 
   it('checks availability, sends the booking request and goes to the request-sent page (no payment yet)', async () => {
@@ -61,7 +79,7 @@ describe('apartamentos/[id]/reservar page', () => {
     component.setupState.guests.value = 2
     await component.setupState.onCheckAvailability()
 
-    expect(mockApi).toHaveBeenNthCalledWith(3, '/availability/search', {
+    expect(mockApi).toHaveBeenCalledWith('/availability/search', {
       query: { check_in: '2026-09-01', check_out: '2026-09-04', guests: 2 },
     })
     expect(component.text()).toContain('300 €')
@@ -71,10 +89,11 @@ describe('apartamentos/[id]/reservar page', () => {
 
     component.setupState.guestFullName.value = 'Jane Doe'
     component.setupState.guestEmail.value = 'jane@example.com'
+    component.setupState.guestEmailConfirm.value = 'jane@example.com'
     component.setupState.guestPhone.value = '+34600000000'
     await component.setupState.onSubmitBooking()
 
-    expect(mockApi).toHaveBeenNthCalledWith(4, '/bookings', {
+    expect(mockApi).toHaveBeenCalledWith('/bookings', {
       method: 'POST',
       body: {
         apartment_id: 'apt-1',
@@ -87,7 +106,10 @@ describe('apartamentos/[id]/reservar page', () => {
       },
     })
     // Request-to-book: no Stripe session is created here — the owner has to approve first.
-    expect(mockApi).toHaveBeenCalledTimes(4)
+    expect(mockApi).not.toHaveBeenCalledWith(
+      expect.stringContaining('checkout-session'),
+      expect.anything(),
+    )
     expect(mockNavigateTo).toHaveBeenCalledWith({
       path: '/solicitud-enviada',
       query: { code: 'ABCD1234' },
@@ -120,10 +142,11 @@ describe('apartamentos/[id]/reservar page', () => {
 
     component.setupState.guestFullName.value = 'Jane Doe'
     component.setupState.guestEmail.value = 'jane@example.com'
+    component.setupState.guestEmailConfirm.value = 'jane@example.com'
     component.setupState.guestPhone.value = ''
     await component.setupState.onSubmitBooking()
 
-    expect(mockApi).toHaveBeenCalledTimes(3) // public-apartment GET, pricing calendar and availability search
+    expect(mockApi).not.toHaveBeenCalledWith('/bookings', expect.anything())
     expect(mockToastAdd).toHaveBeenCalledWith(
       expect.objectContaining({ title: 'El teléfono es obligatorio' }),
     )
@@ -146,12 +169,34 @@ describe('apartamentos/[id]/reservar page', () => {
 
     component.setupState.guestFullName.value = 'Jane Doe'
     component.setupState.guestEmail.value = 'jane@example.com'
+    component.setupState.guestEmailConfirm.value = 'jane@example.com'
     component.setupState.guestPhone.value = '+34600000000'
     await component.setupState.onSubmitBooking()
 
-    expect(component.text()).toContain('Esas fechas ya no están disponibles. Por favor, vuelve a comprobar la disponibilidad.')
+    expect(component.text()).toContain('Esas fechas ya no están disponibles. Elige otras fechas en el calendario.')
     expect(component.setupState.availabilityResult.value).toBeNull()
     expect(component.find('input[type="email"]').exists()).toBe(false)
     expect(mockNavigateTo).not.toHaveBeenCalled()
+  })
+
+  it('does not send the request while the two email fields differ', async () => {
+    const component = await mountWithApartment()
+
+    mockApi.mockResolvedValueOnce([AVAILABILITY_RESULT]) // GET /availability/search
+    component.setupState.checkIn.value = '2026-09-01'
+    component.setupState.checkOut.value = '2026-09-04'
+    await component.setupState.onCheckAvailability()
+
+    component.setupState.guestFullName.value = 'Jane Doe'
+    component.setupState.guestEmail.value = 'jane@example.com'
+    component.setupState.guestEmailConfirm.value = 'jane@exmaple.com' // typo
+    component.setupState.guestPhone.value = '+34600000000'
+    await component.setupState.onSubmitBooking()
+
+    expect(component.text()).toContain('Los correos no coinciden.')
+    expect(mockApi).not.toHaveBeenCalledWith('/bookings', expect.anything())
+
+    component.setupState.guestEmailConfirm.value = ' Jane@Example.com ' // case/space differences are fine
+    expect(component.setupState.emailsMatch.value).toBe(true)
   })
 })

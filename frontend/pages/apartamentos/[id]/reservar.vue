@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import BookingCalendar from '~/components/BookingCalendar.vue'
-import { formatPrice } from '~/utils/format'
+import { formatPrice, toIsoDate } from '~/utils/format'
 
 interface PublicApartment {
   id: string
@@ -51,9 +51,21 @@ function isConflict(error: unknown): boolean {
   return (error as { status?: number } | undefined)?.status === 409
 }
 
-const checkIn = ref('')
-const checkOut = ref('')
-const guests = ref(1)
+// Start from whatever the visitor already picked in the search (home or
+// availability page) so the dates don't have to be entered again; edits made
+// here are written back so they survive a trip to the listing and back.
+const stay = useStaySearch()
+// Dates already in the past (a search left over from an earlier visit) are
+// worthless here: start empty instead of showing "not available".
+const carriedOver = !!stay.checkIn.value && stay.checkIn.value >= toIsoDate(new Date())
+const checkIn = ref(carriedOver ? stay.checkIn.value : '')
+const checkOut = ref(carriedOver ? stay.checkOut.value : '')
+const guests = ref(Math.min(stay.guests.value || 1, apartment.value?.max_guests ?? 1))
+watch([checkIn, checkOut, guests], () => {
+  stay.checkIn.value = checkIn.value
+  stay.checkOut.value = checkOut.value
+  stay.guests.value = guests.value
+})
 const isCheckingAvailability = ref(false)
 const hasCheckedAvailability = ref(false)
 const availabilityResult = ref<AvailabilityResult | null>(null)
@@ -99,6 +111,11 @@ function onGuestsChange() {
   if (checkIn.value && checkOut.value) onCheckAvailability()
 }
 
+// Dates carried over from the search: show the price straight away.
+onMounted(() => {
+  if (checkIn.value && checkOut.value) onCheckAvailability()
+})
+
 function formatDate(iso: string): string {
   return new Date(`${iso}T00:00:00`).toLocaleDateString(locale.value, {
     weekday: 'short',
@@ -109,12 +126,20 @@ function formatDate(iso: string): string {
 
 const guestFullName = ref('')
 const guestEmail = ref('')
+const guestEmailConfirm = ref('')
+// Typed twice because a mistyped address means the host's answer and the
+// payment link never arrive. Compared case-insensitively, ignoring stray spaces.
+const emailsMatch = computed(
+  () => guestEmail.value.trim().toLowerCase() === guestEmailConfirm.value.trim().toLowerCase(),
+)
+const showEmailMismatch = computed(() => guestEmailConfirm.value !== '' && !emailsMatch.value)
 const guestPhone = ref('')
 const isSubmittingBooking = ref(false)
 const showConflictError = ref(false)
 
 async function onSubmitBooking() {
   if (!availabilityResult.value) return
+  if (!emailsMatch.value) return
 
   if (!guestPhone.value) {
     toast.add({
@@ -242,6 +267,20 @@ async function onSubmitBooking() {
                     class="w-full"
                   />
                 </UFormField>
+                <UFormField
+                  :label="t('bookingForm.emailConfirm')"
+                  required
+                  :error="showEmailMismatch ? t('bookingForm.emailMismatch') : undefined"
+                >
+                  <UInput
+                    v-model="guestEmailConfirm"
+                    type="email"
+                    required
+                    autocomplete="off"
+                    size="lg"
+                    class="w-full"
+                  />
+                </UFormField>
                 <UFormField :label="t('bookingForm.phone')" required :help="t('bookingForm.phoneHelp')">
                   <UInput
                     v-model="guestPhone"
@@ -334,8 +373,8 @@ async function onSubmitBooking() {
                 form="booking-form"
                 block
                 size="xl"
-                class="mt-6 rounded-full"
-                :disabled="!availabilityResult"
+                class="mt-6"
+                :disabled="!availabilityResult || !emailsMatch"
                 :loading="isSubmittingBooking"
                 :label="t('bookingForm.submit')"
               />

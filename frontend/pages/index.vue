@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import DateRangeField from '~/components/DateRangeField.vue'
+
 interface PublicApartment {
   id: string
   name: string
@@ -56,12 +58,24 @@ await loadApartments()
 // the teaser to track its own loading/empty state beyond "show what came back".
 const teaserApartments = computed(() => apartments.value.slice(0, 6))
 
+function thumbnailFor(apartmentId: string): string | undefined {
+  return apartments.value.find((apartment) => apartment.id === apartmentId)?.photos[0]
+}
+
+// The video can finish loading before Vue hydrates, in which case its
+// `canplay` event is already gone — check its state once mounted too.
+const heroVideo = ref<HTMLVideoElement | null>(null)
+const heroVideoReady = ref(false)
+onMounted(() => {
+  if (heroVideo.value && heroVideo.value.readyState >= 3) heroVideoReady.value = true
+})
+
 // Hero availability widget — same check-then-list logic as disponibilidad.vue,
 // kept inline here rather than shared since the two pages present results
 // differently (a compact list here vs. a full table there).
-const checkIn = ref('')
-const checkOut = ref('')
-const guests = ref(1)
+// Shared with the booking page, so the dates picked here are still there
+// after opening an apartment and pressing "Reservar".
+const { checkIn, checkOut, guests } = useStaySearch()
 const results = ref<AvailabilityResult[]>([])
 const hasSearched = ref(false)
 const errorMessage = ref('')
@@ -94,7 +108,7 @@ async function onSearch() {
 
     <section
       id="reservar"
-      class="relative flex min-h-[34rem] scroll-mt-16 items-center justify-center overflow-hidden px-4 py-20 text-center"
+      class="relative flex min-h-[34rem] scroll-mt-28 items-center justify-center overflow-hidden px-4 py-20 text-center"
     >
       <!-- Placeholder hero photo (real property photos pending, this is a
            first test shot) — a dark gradient overlay keeps the white
@@ -108,6 +122,29 @@ async function onSearch() {
         :alt="t('home.hero.imageAlt')"
         class="absolute inset-0 h-full w-full object-cover [object-position:50%_65%]"
       />
+      <!-- Background video (public/videos/hero.mp4). The photo above stays
+           underneath as the fallback and as the first paint: the video only
+           fades in once the browser can actually play it, so a missing or
+           slow file never leaves a black box. Muted + playsinline is what
+           lets browsers autoplay it; visitors who ask their system for
+           reduced motion keep the still photo. -->
+      <video
+        ref="heroVideo"
+        class="absolute inset-0 h-full w-full object-cover [object-position:50%_65%] transition-opacity duration-1000 motion-reduce:hidden"
+        :class="heroVideoReady ? 'opacity-100' : 'opacity-0'"
+        poster="/images/hero-ria.jpg"
+        autoplay
+        muted
+        loop
+        playsinline
+        preload="auto"
+        aria-hidden="true"
+        tabindex="-1"
+        @canplay="heroVideoReady = true"
+      >
+        <source src="/videos/hero.webm" type="video/webm" />
+        <source src="/videos/hero.mp4" type="video/mp4" />
+      </video>
       <div class="absolute inset-0 bg-gradient-to-br from-brand-900/80 via-brand-800/60 to-sun-700/50" />
 
       <div class="relative z-10 flex w-full flex-col items-center gap-8">
@@ -123,12 +160,7 @@ async function onSearch() {
             class="grid grid-cols-1 gap-4 sm:grid-cols-4 sm:items-end"
             @submit.prevent="onSearch"
           >
-            <UFormField :label="t('home.hero.checkIn')" class="sm:col-span-1">
-              <UInput v-model="checkIn" type="date" required class="w-full" />
-            </UFormField>
-            <UFormField :label="t('home.hero.checkOut')" class="sm:col-span-1">
-              <UInput v-model="checkOut" type="date" required class="w-full" />
-            </UFormField>
+            <DateRangeField v-model:check-in="checkIn" v-model:check-out="checkOut" class="sm:col-span-2" />
             <UFormField :label="t('home.hero.guests')" class="sm:col-span-1">
               <UInputNumber v-model="guests" :min="1" class="w-full" />
             </UFormField>
@@ -136,7 +168,8 @@ async function onSearch() {
               type="submit"
               block
               size="lg"
-              class="rounded-full sm:col-span-1"
+              class="sm:col-span-1"
+              :disabled="!checkIn || !checkOut"
               :loading="isSearching"
               :label="t('home.hero.search')"
             />
@@ -157,18 +190,25 @@ async function onSearch() {
             <li
               v-for="result in results"
               :key="result.apartment_id"
-              class="flex items-center justify-between gap-4 py-3"
+              class="flex items-center gap-4 py-3"
             >
-              <div>
-                <p class="font-medium text-neutral-800">{{ result.name }}</p>
+              <img
+                v-if="thumbnailFor(result.apartment_id)"
+                :src="thumbnailFor(result.apartment_id)"
+                alt=""
+                loading="lazy"
+                class="size-16 shrink-0 rounded-xl object-cover"
+              />
+              <div v-else class="size-16 shrink-0 rounded-xl bg-neutral-200" />
+              <div class="min-w-0 flex-1">
+                <p class="truncate font-medium text-neutral-800">{{ result.name }}</p>
                 <p class="text-sm text-neutral-500">
                   {{ result.nights }} · {{ result.price_total }} {{ result.currency }}
                 </p>
               </div>
               <UButton
                 size="sm"
-                variant="ghost"
-                class="rounded-full"
+                variant="soft"
                 :label="t('home.hero.viewListing')"
                 :to="localePath(`/apartamentos/${result.apartment_id}`)"
               />
@@ -214,12 +254,11 @@ async function onSearch() {
           :label="t('home.teaser.viewAll')"
           :to="localePath('/apartamentos')"
           size="lg"
-          class="rounded-full"
         />
       </div>
     </section>
 
-    <section id="nosotros" class="scroll-mt-16 bg-white px-4 py-16">
+    <section id="nosotros" class="scroll-mt-28 bg-white px-4 py-16">
       <div class="mx-auto max-w-3xl text-center">
         <h2 class="text-2xl font-semibold text-neutral-800">{{ t('home.nosotros.title') }}</h2>
         <p class="mt-4 text-neutral-700">{{ t('home.nosotros.body') }}</p>
@@ -227,7 +266,7 @@ async function onSearch() {
       </div>
     </section>
 
-    <section id="entorno" class="scroll-mt-16 px-4 py-16">
+    <section id="entorno" class="scroll-mt-28 px-4 py-16">
       <div class="mx-auto max-w-3xl text-center">
         <h2 class="text-2xl font-semibold text-neutral-800">{{ t('home.entorno.title') }}</h2>
         <p class="mt-4 text-neutral-700">{{ t('home.entorno.body') }}</p>
