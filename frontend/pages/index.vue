@@ -122,7 +122,10 @@ async function onSearch() {
         :alt="t('home.hero.imageAlt')"
         class="absolute inset-0 h-full w-full object-cover [object-position:50%_65%]"
       />
-      <!-- Background video (public/videos/hero.mp4). The photo above stays
+      <!-- Background video (public/videos/hero.mp4; MP4/H.264 plays in every
+           current browser). Every <source src> here is resolved by Vite at
+           build time, so a file listed below must exist — don't add a
+           hero.webm source until that file does. The photo above stays
            underneath as the fallback and as the first paint: the video only
            fades in once the browser can actually play it, so a missing or
            slow file never leaves a black box. Muted + playsinline is what
@@ -142,13 +145,15 @@ async function onSearch() {
         tabindex="-1"
         @canplay="heroVideoReady = true"
       >
-        <source src="/videos/hero.webm" type="video/webm" />
         <source src="/videos/hero.mp4" type="video/mp4" />
       </video>
-      <div class="absolute inset-0 bg-gradient-to-br from-brand-900/80 via-brand-800/60 to-sun-700/50" />
+      <!-- Light veil, top and bottom only: the video's own colours show
+           through, and the white text keeps its legibility from the soft
+           shadow below instead of from a heavy tint. -->
+      <div class="absolute inset-0 bg-gradient-to-b from-brand-950/35 via-brand-950/5 to-brand-950/30" />
 
       <div class="relative z-10 flex w-full flex-col items-center gap-8">
-        <div class="flex flex-col items-center gap-4">
+        <div class="flex flex-col items-center gap-4 drop-shadow-[0_2px_14px_rgba(8,28,48,0.55)]">
           <AppLogo variant="wordmark" :height="56" />
           <h1 class="max-w-xl text-3xl font-semibold text-white sm:text-4xl">
             {{ t('home.hero.tagline') }}
@@ -216,7 +221,7 @@ async function onSearch() {
           </ul>
         </UCard>
 
-        <p v-else-if="hasSearched && !errorMessage" class="text-white/90">
+        <p v-else-if="hasSearched && !errorMessage" class="text-white/95 drop-shadow-md">
           {{ t('home.hero.noResults') }}
         </p>
       </div>

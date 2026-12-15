@@ -35,3 +35,6 @@ Thumbs.db
 
 # --- Logs ---
 *.log
+
+# --- Originales pesados (vídeos sin comprimir) ---
+frontend/originales/
